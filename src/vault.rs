@@ -55,6 +55,15 @@ impl Vault {
     }
 }
 
+/// Drops recipient lines from the top of a text that came out of a vault, so that encrypting it
+/// again does not pile them up as comments.
+pub fn without_recipient_lines(mut text: &str) -> &str {
+    while text.starts_with(RECIPIENTS_PREFIX) {
+        text = text.split_once('\n').map_or("", |(_, rest)| rest);
+    }
+    text
+}
+
 fn split_payload(payload: &str) -> Option<(Vec<String>, &str)> {
     let (first_line, text) = payload.split_once('\n')?;
     let recipients = first_line.strip_prefix(RECIPIENTS_PREFIX)?;

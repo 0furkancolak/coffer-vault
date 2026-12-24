@@ -43,7 +43,8 @@ $ coffer-vault run -- sh -c 'echo $PORT'
 | --- | --- |
 | `init` | Özel anahtar dosyası oluşturur (izin 0600), açık anahtarı yazdırır. Var olan anahtarın üzerine yazmaz. |
 | `encrypt [KAYNAK]` | Kaynağı (varsayılan `.env`) şifreler. Var olan vault yalnızca `--force` ile değişir. |
-| `set AD` | Değişkeni değiştirir, yoksa sona ekler. Değer gizli istemden veya stdin'den okunur. |
+| `rekey -r ANAHTAR` | Var olan vault'u yeni alıcı listesine şifreler. |
+| `set AD` | Değişkeni değiştirir, yoksa sona ekler. Değer gizli istemden veya stdin'den okunur. Boş girdi reddedilir, bilerek boş değer için `--empty` kullanılır. |
 | `list` | Adları dosyadaki sırayla yazdırır. |
 | `run -- KOMUT` | Komutu, vault'taki değişkenler ortamına eklenmiş olarak çalıştırır. |
 
@@ -58,12 +59,13 @@ coffer-vault init > ben.pub      # anahtar önceden varsa identity.txt dosyasın
 coffer-vault encrypt -r "$(cat ben.pub)" -r "$(cat ayse.pub)"
 ```
 
-Alıcı listesi sonradan şöyle değiştirilebilir. Açık metin yalnızca borudan geçer, bunun için `age` komutu gerekir:
+Alıcı listesi sonradan `rekey` ile değiştirilebilir. Yeni liste eskisinin yerine geçer, içerik aynı kalır:
 
 ```sh
-age -d -i ~/.config/coffer-vault/identity.txt .env.age |
-  coffer-vault encrypt /dev/stdin --keep-source --force -r "$(cat ben.pub)"
+coffer-vault rekey -r "$(cat ben.pub)" -r "$(cat ayse.pub)" -r "$(cat can.pub)"
 ```
+
+Yeni listede eksik kalan biri varsa komut hata verir. Birini bilerek çıkarmak için `--drop-recipients` eklenir. Kendi anahtarınızı listeden çıkaramazsınız. Komut başarısız olursa eski vault olduğu gibi kalır.
 
 ## Nasıl çalışır
 
@@ -71,11 +73,13 @@ age -d -i ~/.config/coffer-vault/identity.txt .env.age |
 
 **Yazma.** Yeni içerik aynı klasörde geçici dosyaya yazılır, diske işlenir ve eskisinin yerine taşınır. İşlem yarıda kesilirse eski vault olduğu gibi kalır. Geçici dosyada da yalnızca şifreli metin bulunur. Eşzamanlı düzenlemeler klasör kilidiyle sıraya girer, kilit 10 saniyede alınamazsa hata verilir.
 
-**Açık dosyanın silinmesi.** `encrypt`, `.env` dosyasını silmeden önce şifreli metni sizin anahtarınızla açar ve içeriğin aynı olduğunu doğrular. Açamıyorsa hiçbir şeyi değiştirmez.
+**Açık dosyanın silinmesi.** `encrypt`, `.env` dosyasını silmeden önce şifreli metni sizin anahtarınızla açar ve içeriğin aynı olduğunu doğrular. Açamıyorsa hiçbir şeyi değiştirmez. Kaynak, kilit alındıktan sonra okunur ve silinmeden hemen önce yeniden karşılaştırılır. Arada değiştiyse silinmez ve hata verilir.
+
+**Vault'un değiştirilmesi.** `encrypt --force`, değişken içermeyen bir kaynağı var olan vault'un yerine yazmaz. Eski alıcılardan biri erişimini kaybedecekse de durur, `--drop-recipients` ile onay ister.
 
 **`run`.** coffer-vault kendini komutla değiştirir (`exec`). Arada bekleyen ikinci bir süreç kalmaz, sinyaller ve çıkış kodu doğrudan komuta aittir. Komut bulunamazsa 127, çalıştırılamazsa 126 döner. Aynı adlı değişken ortamda da varsa vault'taki değer geçerli olur.
 
-**Değerlerin gizliliği.** Değer hiçbir komutta argüman olarak alınmaz. Hata iletileri satır numarasını ve sorunun türünü söyler, satırın içeriğini veya yanlış yazılan argümanı tekrarlamaz.
+**Değerlerin gizliliği.** Değer hiçbir komutta argüman olarak alınmaz. Hata iletileri satır numarasını ve sorunun türünü söyler, satırın içeriğini tekrarlamaz. Fazladan argüman, geçersiz ad veya var olmayan kaynak dosya hatasında yazdığınız metin gösterilmez. `--file` ve `--identity` ile verilen yollar ise hata iletilerinde görünür.
 
 ### `.env` biçimi
 
@@ -89,8 +93,11 @@ age -d -i ~/.config/coffer-vault/identity.txt .env.age |
 - **macOS'ta çalıştırılması denenmedi.** Linux'ta geliştirildi ve test edildi. `aarch64-apple-darwin` hedefi için yalnızca `cargo clippy` geçti. macOS'a özgü kod yoktur. Windows desteklenmez.
 - Yalnızca `age1pq` anahtarları desteklenir. Klasik `age1...` (X25519), SSH, parola ve eklenti anahtarları kullanılamaz.
 - `$DEGISKEN` genişletilmez, olduğu gibi kalır.
-- Değişken silme ve alıcı listesini değiştirme için ayrı komut yoktur. direnv gibi klasöre girince otomatik yükleme de yoktur.
+- Değişken silme için ayrı komut yoktur. direnv gibi klasöre girince otomatik yükleme de yoktur.
 - `.env` dosyasını silmek diskteki blokların üzerine yazmaz. Yedeklerde, dosya sistemi anlık görüntülerinde veya git geçmişinde eski kopyalar kalabilir.
+- `.env` dosyasının ikinci bir sabit bağı (hard link) varsa o kopya açık metin olarak kalır.
+- `.env`, son karşılaştırma ile silme arasındaki çok kısa anda değişirse o değişiklik kaybolabilir.
+- `rekey` ile çıkarılan kişi, vault'un elindeki eski kopyalarını açmaya devam eder. Gizli değerlerin de değiştirilmesi gerekir.
 - Değerler bellekte silinmez. Takas alanına veya çekirdek dökümüne düşebilir.
 - Komutun ortamını aynı kullanıcının diğer süreçleri ve root okuyabilir. Komut da değişkenleri kendi alt süreçlerine aktarır.
 - age dosyayı kimin yazdığını kanıtlamaz. Açık anahtarınızı bilen ve dosyaya yazabilen biri vault'u kendi hazırladığıyla değiştirebilir. Özel anahtar dosyası parolayla korunmaz.

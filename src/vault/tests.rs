@@ -43,6 +43,14 @@ fn age_file_without_recipient_list_is_rejected() {
 }
 
 #[test]
+fn recipient_lines_are_removed_only_from_the_top() {
+    let line = format!("{RECIPIENTS_PREFIX}key\n");
+    assert_eq!(without_recipient_lines(&format!("{line}{line}A=1\n{line}")), format!("A=1\n{line}"));
+    assert_eq!(without_recipient_lines(line.trim_end()), "");
+    assert_eq!(without_recipient_lines(TEXT), TEXT);
+}
+
+#[test]
 fn oversized_vault_is_rejected() {
     let owner = Identity::generate();
     let text = format!("A={}", "x".repeat(MAX_PLAINTEXT_BYTES as usize));

@@ -29,13 +29,6 @@ pub fn read_limited(reader: impl Read, max_bytes: u64) -> Result<Vec<u8>> {
     Ok(bytes)
 }
 
-pub fn read_file_limited(path: &Path, max_bytes: u64) -> Result<Vec<u8>> {
-    File::open(path)
-        .map_err(anyhow::Error::from)
-        .and_then(|file| read_limited(file, max_bytes))
-        .with_context(|| format!("cannot read {}", path.display()))
-}
-
 /// Writes a temporary file next to the target and renames it, so the target is always either the
 /// old or the new version. The result has mode 0600.
 pub fn write_atomically(path: &Path, contents: &[u8], existing: Existing) -> Result<()> {

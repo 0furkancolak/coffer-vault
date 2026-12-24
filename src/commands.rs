@@ -1,21 +1,22 @@
 //! One function per subcommand.
 
+use std::collections::HashSet;
 use std::ffi::OsString;
-use std::fs;
+use std::fs::File;
 use std::io::{self, IsTerminal, Write};
-use std::os::unix::fs::MetadataExt;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::process::ExitCode;
 
-use age::pq::Identity;
+use age::pq::{Identity, Recipient};
 use anyhow::{Context, Result, ensure};
 
 use crate::cli::{Arguments, Command, EncryptArguments};
 use crate::dotenv::{self, Document};
 use crate::identity;
 use crate::launch::{self, LaunchError};
+use crate::source;
 use crate::storage::{self, Existing, LOCK_TIMEOUT};
-use crate::vault::{MAX_PLAINTEXT_BYTES, MAX_VAULT_BYTES, Vault};
+use crate::vault::{self, MAX_PLAINTEXT_BYTES, MAX_VAULT_BYTES, Vault};
 
 pub fn execute(arguments: Arguments) -> Result<()> {
     let identity_path = arguments.identity.map_or_else(identity::default_path, Ok)?;
@@ -23,7 +24,8 @@ pub fn execute(arguments: Arguments) -> Result<()> {
     match arguments.command {
         Command::Init => init(&paths),
         Command::Encrypt(options) => encrypt(&paths, &options),
-        Command::Set { name } => set(&paths, &name),
+        Command::Set { name, empty } => set(&paths, &name, empty),
+        Command::Rekey { recipients, drop_recipients } => rekey(&paths, &recipients, drop_recipients),
         Command::List => list(&paths),
         Command::Run { command } => run(&paths, &command),
     }
@@ -41,7 +43,10 @@ struct Paths {
 impl Paths {
     fn open_vault(&self) -> Result<Vault> {
         let identity = identity::load(&self.identity)?;
-        let ciphertext = storage::read_file_limited(&self.vault, MAX_VAULT_BYTES)?;
+        let ciphertext = File::open(&self.vault)
+            .map_err(anyhow::Error::from)
+            .and_then(|file| storage::read_limited(file, MAX_VAULT_BYTES))
+            .with_context(|| format!("cannot read {}", self.vault.display()))?;
         Vault::open(&ciphertext, &identity).with_context(|| format!("cannot open {}", self.vault.display()))
     }
 }
@@ -55,21 +60,30 @@ fn init(paths: &Paths) -> Result<()> {
 
 fn encrypt(paths: &Paths, options: &EncryptArguments) -> Result<()> {
     ensure!(
-        !is_same_file(&options.source, &paths.vault),
+        !source::is_same_file(&options.source, &paths.vault),
         "source and vault are the same file: {}",
         paths.vault.display()
     );
     if !options.keep_source {
-        ensure_removable(&options.source)?;
+        source::ensure_removable(&options.source)?;
     }
-    let vault = build_vault(paths, options)?;
+
+    // The source is read after the wait for the lock, so an edit made meanwhile is included.
+    let _lock = storage::lock_directory_of(&paths.vault, LOCK_TIMEOUT)?;
+    let plaintext = source::read(&options.source)?;
+    let vault = Vault {
+        recipients: chosen_recipients(paths, &options.recipients)?,
+        document: parse_source(&plaintext)?,
+    };
+    if options.force && paths.vault.exists() {
+        ensure_replaceable(paths, &vault, options.drop_recipients)?;
+    }
     let ciphertext = vault.seal()?;
     if !options.keep_source {
         ensure_recoverable(&ciphertext, &vault, &identity::load(&paths.identity)?)?;
     }
 
     let existing = if options.force { Existing::Replace } else { Existing::Refuse };
-    let _lock = storage::lock_directory_of(&paths.vault, LOCK_TIMEOUT)?;
     storage::write_atomically(&paths.vault, &ciphertext, existing)?;
     eprintln!(
         "Encrypted {} variables to {} for {} recipients.",
@@ -78,59 +92,78 @@ fn encrypt(paths: &Paths, options: &EncryptArguments) -> Result<()> {
         vault.recipients.len()
     );
     if !options.keep_source {
-        fs::remove_file(&options.source)
-            .with_context(|| format!("cannot delete plaintext {}", options.source.display()))?;
+        source::remove_unchanged(&options.source, &plaintext)?;
         eprintln!("Deleted plaintext {}.", options.source.display());
     }
     Ok(())
 }
 
-fn build_vault(paths: &Paths, options: &EncryptArguments) -> Result<Vault> {
-    let plaintext = storage::read_file_limited(&options.source, MAX_PLAINTEXT_BYTES)?;
-    let document = Document::parse_bytes(plaintext)
-        .with_context(|| format!("cannot parse {}", options.source.display()))?;
-    let recipients = if options.recipients.is_empty() {
-        vec![identity::load(&paths.identity)?.to_public()]
-    } else {
-        identity::parse_recipients(&options.recipients)?
-    };
-    Ok(Vault { recipients, document })
+/// The whole source is parsed first, so that errors carry its own line numbers.
+fn parse_source(plaintext: &[u8]) -> Result<Document> {
+    let document = Document::parse_bytes(plaintext.to_vec()).context("cannot parse the source file")?;
+    Ok(Document::parse(vault::without_recipient_lines(document.text()).to_owned())?)
 }
 
-fn is_same_file(first: &Path, second: &Path) -> bool {
-    match (fs::metadata(first), fs::metadata(second)) {
-        (Ok(first), Ok(second)) => (first.dev(), first.ino()) == (second.dev(), second.ino()),
-        _ => false,
+fn chosen_recipients(paths: &Paths, public_keys: &[String]) -> Result<Vec<Recipient>> {
+    if public_keys.is_empty() {
+        return Ok(vec![identity::load(&paths.identity)?.to_public()]);
     }
+    identity::parse_recipients(public_keys)
 }
 
-/// Deleting a link would leave the plaintext behind it, and a pipe or device must not be deleted.
-fn ensure_removable(source: &Path) -> Result<()> {
-    let metadata =
-        fs::symlink_metadata(source).with_context(|| format!("cannot read {}", source.display()))?;
+/// An empty source is usually the output of a failed command, not a wish to erase the vault.
+fn ensure_replaceable(paths: &Paths, new: &Vault, drop_recipients: bool) -> Result<()> {
+    ensure!(!new.document.entries().is_empty(), "source has no variables and will not replace a vault");
+    if drop_recipients {
+        return Ok(());
+    }
+    let current = paths
+        .open_vault()
+        .context("cannot check who would lose access, use --drop-recipients to replace the vault anyway")?;
+    ensure_no_lost_recipients(&current.recipients, &new.recipients)
+}
+
+fn ensure_no_lost_recipients(current: &[Recipient], new: &[Recipient]) -> Result<()> {
+    let kept: HashSet<String> = new.iter().map(ToString::to_string).collect();
+    let lost = current.iter().filter(|recipient| !kept.contains(&recipient.to_string())).count();
     ensure!(
-        metadata.is_file(),
-        "{} is not a regular file and will not be deleted, use --keep-source",
-        source.display()
+        lost == 0,
+        "{lost} current recipients would lose access; add them with --recipient or use --drop-recipients"
     );
     Ok(())
 }
 
-/// The original is deleted only if the user can get exactly the same text back from the vault.
+/// Plaintext is deleted, or a vault replaced, only if the user can read the result.
 fn ensure_recoverable(ciphertext: &[u8], original: &Vault, identity: &Identity) -> Result<()> {
-    let reopened = Vault::open(ciphertext, identity)
-        .context("your own key could not open the vault; add it with --recipient or use --keep-source")?;
+    let reopened = Vault::open(ciphertext, identity).context(
+        "your own key could not open the new vault; add it with --recipient (encrypt also has --keep-source)",
+    )?;
     ensure!(reopened.document.text() == original.document.text(), "vault content differs from the source");
     Ok(())
 }
 
-fn set(paths: &Paths, name: &str) -> Result<()> {
+fn rekey(paths: &Paths, public_keys: &[String], drop_recipients: bool) -> Result<()> {
+    let recipients = identity::parse_recipients(public_keys)?;
+    let _lock = storage::lock_directory_of(&paths.vault, LOCK_TIMEOUT)?;
+    let current = paths.open_vault()?;
+    if !drop_recipients {
+        ensure_no_lost_recipients(&current.recipients, &recipients)?;
+    }
+    let updated = Vault { recipients, document: current.document };
+    let ciphertext = updated.seal()?;
+    ensure_recoverable(&ciphertext, &updated, &identity::load(&paths.identity)?)?;
+    storage::write_atomically(&paths.vault, &ciphertext, Existing::Replace)?;
+    eprintln!("Encrypted {} for {} recipients.", paths.vault.display(), updated.recipients.len());
+    Ok(())
+}
+
+fn set(paths: &Paths, name: &str, empty: bool) -> Result<()> {
     // The text is not repeated: `set NAME=value` puts a secret here.
     ensure!(
         dotenv::is_valid_name(name),
         "invalid variable name; the value is read from stdin, not arguments"
     );
-    let value = read_value(name)?;
+    let value = if empty { String::new() } else { read_value(name)? };
 
     let _lock = storage::lock_directory_of(&paths.vault, LOCK_TIMEOUT)?;
     let vault = paths.open_vault()?;
@@ -140,10 +173,18 @@ fn set(paths: &Paths, name: &str) -> Result<()> {
     Ok(())
 }
 
+/// Empty input is an error, because a failed command in a pipe looks exactly like it.
 fn read_value(name: &str) -> Result<String> {
-    if io::stdin().is_terminal() {
-        return rpassword::prompt_password(format!("Value for {name}: ")).context("cannot read value");
-    }
+    let value = if io::stdin().is_terminal() {
+        rpassword::prompt_password(format!("Value for {name}: ")).context("cannot read value")?
+    } else {
+        read_piped_value()?
+    };
+    ensure!(!value.is_empty(), "no value was given; use --empty to store an empty value");
+    Ok(value)
+}
+
+fn read_piped_value() -> Result<String> {
     let bytes =
         storage::read_limited(io::stdin(), MAX_PLAINTEXT_BYTES).context("cannot read value from stdin")?;
     let mut value = String::from_utf8(bytes).ok().context("value is not valid UTF-8")?;

@@ -3,6 +3,7 @@ mod commands;
 mod dotenv;
 mod identity;
 mod launch;
+mod source;
 mod storage;
 mod vault;
 

@@ -1,9 +1,10 @@
-use std::fs;
+use std::fs::{self, File, OpenOptions};
 use std::io::Write;
 use std::os::unix::fs::{PermissionsExt, symlink};
 use std::os::unix::process::ExitStatusExt;
 use std::path::PathBuf;
 use std::process::{Command, Output, Stdio};
+use std::time::Duration;
 
 use tempfile::TempDir;
 
@@ -224,6 +225,9 @@ fn secrets_typed_as_arguments_are_not_repeated() {
     assert_failure_mentions(&project.run(&["set", "TOKEN", SECRET]), "unexpected argument");
     assert_failure_mentions(&project.run(&["set", &format!("TOKEN={SECRET}")]), "invalid variable name");
     assert_failure_mentions(&project.set("TOKEN", &format!("{SECRET}\0")), "NUL");
+    let misplaced = format!("TOKEN={SECRET}");
+    assert_failure_mentions(&project.run(&["encrypt", &misplaced]), "cannot open the source file");
+    assert_failure_mentions(&project.run(&["encrypt", &misplaced, "--keep-source"]), "source file");
 }
 
 #[test]
@@ -308,4 +312,81 @@ fn simultaneous_edits_are_all_kept() {
         }
     });
     assert_eq!(stdout(&project.run(&["list"])).lines().count(), 10);
+}
+
+#[test]
+fn empty_source_never_replaces_a_vault() {
+    let project = Project::with_vault();
+    let before = project.vault_bytes();
+    for script in [
+        r#"false | "$0" encrypt /dev/stdin --keep-source --force"#,
+        r##"echo "# only a comment" | "$0" encrypt /dev/stdin --keep-source --force --drop-recipients"##,
+    ] {
+        assert_failure_mentions(&project.shell(script), "no variables");
+        assert_eq!(project.vault_bytes(), before);
+    }
+}
+
+#[test]
+fn source_edited_while_waiting_for_the_lock_is_included() {
+    let project = Project::new();
+    project.write_env("A=1\n");
+    let lock = File::open(project.directory.path()).unwrap();
+    lock.lock().unwrap();
+    let child = project.prepare(BINARY).arg("encrypt").stderr(Stdio::piped()).spawn().unwrap();
+    std::thread::sleep(Duration::from_millis(300));
+    let mut source = OpenOptions::new().append(true).open(project.path(".env")).unwrap();
+    source.write_all(b"NEW=2\n").unwrap();
+    lock.unlock().unwrap();
+
+    assert_success(&child.wait_with_output().unwrap());
+    assert_eq!(stdout(&project.run(&["list"])), "A\nNEW\n");
+}
+
+#[test]
+fn empty_value_needs_an_explicit_flag() {
+    let project = Project::with_vault();
+    assert_failure_mentions(&project.shell(r#"false | "$0" set TOKEN"#), "--empty");
+    assert_eq!(project.value_of("TOKEN"), SECRET);
+    assert_success(&project.run(&["set", "TOKEN", "--empty"]));
+    assert_eq!(project.value_of("TOKEN"), "");
+}
+
+#[test]
+fn force_does_not_silently_drop_recipients() {
+    let (owner, colleague) = (Project::new(), Project::new());
+    let keys = [public_key(&owner), public_key(&colleague)];
+    owner.write_env("A=1");
+    assert_success(&owner.run(&["encrypt", "-r", &keys[0], "-r", &keys[1]]));
+    let before = owner.vault_bytes();
+
+    owner.write_env("A=2");
+    assert_failure_mentions(&owner.run(&["encrypt", "--force"]), "1 current recipients would lose access");
+    assert_eq!(owner.vault_bytes(), before);
+    assert!(owner.path(".env").exists());
+
+    assert_success(&owner.run(&["encrypt", "--force", "--drop-recipients"]));
+    assert_eq!(owner.value_of("A"), "2");
+}
+
+#[test]
+fn rekey_changes_who_can_open_the_vault() {
+    let (owner, colleague) = (Project::with_vault(), Project::new());
+    let keys = [public_key(&owner), public_key(&colleague)];
+    let share = || fs::copy(owner.path(".env.age"), colleague.path(".env.age")).unwrap();
+
+    assert_success(&owner.run(&["rekey", "-r", &keys[0], "-r", &keys[1]]));
+    share();
+    assert_eq!(colleague.value_of("TOKEN"), SECRET);
+
+    let before = owner.vault_bytes();
+    assert_failure_mentions(&owner.run(&["rekey", "-r", &keys[0]]), "would lose access");
+    let without_owner = ["rekey", "-r", &keys[1], "--drop-recipients"];
+    assert_failure_mentions(&owner.run(&without_owner), "your own key");
+    assert_eq!(owner.vault_bytes(), before);
+
+    assert_success(&owner.run(&["rekey", "-r", &keys[0], "--drop-recipients"]));
+    share();
+    assert_failure_mentions(&colleague.run(&["list"]), "cannot decrypt");
+    assert_eq!(owner.value_of("TOKEN"), SECRET);
 }
