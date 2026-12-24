@@ -2,115 +2,12 @@ use std::fs::{self, File, OpenOptions};
 use std::io::Write;
 use std::os::unix::fs::{PermissionsExt, symlink};
 use std::os::unix::process::ExitStatusExt;
-use std::path::PathBuf;
-use std::process::{Command, Output, Stdio};
+use std::process::{Command, Stdio};
 use std::time::Duration;
 
-use tempfile::TempDir;
+use crate::project::*;
 
-const BINARY: &str = env!("CARGO_BIN_EXE_coffer-vault");
-const SECRET: &str = "s3cret-value";
 const SIGTERM: i32 = 15;
-/// How a shell reports SIGXFSZ (25).
-const KILLED_BY_SIZE_LIMIT: i32 = 128 + 25;
-
-/// A project directory with its own private key.
-struct Project {
-    directory: TempDir,
-}
-
-impl Project {
-    fn new() -> Self {
-        let project = Self { directory: tempfile::tempdir().unwrap() };
-        assert_success(&project.run(&["init"]));
-        project
-    }
-
-    fn with_vault() -> Self {
-        let project = Self::new();
-        project.write_env(&format!("# keep me\nexport TOKEN={SECRET}\nPORT=8080\n"));
-        assert_success(&project.run(&["encrypt"]));
-        project
-    }
-
-    fn path(&self, name: &str) -> PathBuf {
-        self.directory.path().join(name)
-    }
-
-    fn write_env(&self, contents: &str) {
-        fs::write(self.path(".env"), contents).unwrap();
-    }
-
-    fn vault_bytes(&self) -> Vec<u8> {
-        fs::read(self.path(".env.age")).unwrap()
-    }
-
-    fn file_names(&self) -> Vec<String> {
-        let entries = fs::read_dir(self.directory.path()).unwrap();
-        let mut names: Vec<String> =
-            entries.map(|entry| entry.unwrap().file_name().into_string().unwrap()).collect();
-        names.sort();
-        names
-    }
-
-    fn prepare(&self, program: &str) -> Command {
-        let mut command = Command::new(program);
-        command.current_dir(self.directory.path());
-        command.env("COFFER_VAULT_IDENTITY", self.path("identity.txt"));
-        command
-    }
-
-    fn run(&self, arguments: &[&str]) -> Output {
-        self.prepare(BINARY).args(arguments).stdin(Stdio::null()).output().unwrap()
-    }
-
-    /// Runs a shell script in which `$0` is coffer-vault.
-    fn shell(&self, script: &str) -> Output {
-        self.prepare("sh").args(["-c", script, BINARY]).output().unwrap()
-    }
-
-    fn set(&self, name: &str, value: &str) -> Output {
-        let mut child = self
-            .prepare(BINARY)
-            .args(["set", name])
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()
-            .unwrap();
-        // A rejected name ends the program before it reads, so a broken pipe is fine here.
-        let _ = child.stdin.take().unwrap().write_all(value.as_bytes());
-        child.wait_with_output().unwrap()
-    }
-
-    fn value_of(&self, name: &str) -> String {
-        let output = self.run(&["run", "--", "printenv", name]);
-        assert_success(&output);
-        stdout(&output).strip_suffix('\n').unwrap().to_owned()
-    }
-}
-
-fn stdout(output: &Output) -> String {
-    String::from_utf8(output.stdout.clone()).unwrap()
-}
-
-fn stderr(output: &Output) -> String {
-    String::from_utf8(output.stderr.clone()).unwrap()
-}
-
-fn assert_success(output: &Output) {
-    assert!(output.status.success(), "{}", stderr(output));
-}
-
-fn assert_failure_mentions(output: &Output, expected: &str) {
-    assert!(!output.status.success());
-    assert!(stderr(output).contains(expected), "{}", stderr(output));
-    assert_hides_secret(output);
-}
-
-fn assert_hides_secret(output: &Output) {
-    assert!(!stdout(output).contains(SECRET) && !stderr(output).contains(SECRET));
-}
 
 #[test]
 fn init_creates_a_private_file_and_prints_the_public_key() {
@@ -199,11 +96,6 @@ fn encrypt_protects_links_and_the_vault_itself() {
     assert_failure_mentions(&project.run(&["encrypt"]), "not a regular file");
     assert_failure_mentions(&project.run(&["encrypt", "real", "-f", "real", "--force"]), "same file");
     assert_eq!(fs::read(project.path("real")).unwrap(), b"A=1");
-}
-
-fn public_key(project: &Project) -> String {
-    let identity = fs::read_to_string(project.path("identity.txt")).unwrap();
-    identity.lines().next().unwrap().strip_prefix("# public key: ").unwrap().to_owned()
 }
 
 #[test]
@@ -421,13 +313,6 @@ fn drop_recipients_alone_asks_for_force() {
     project.write_env("A=1");
     assert_failure_mentions(&project.run(&["encrypt", "--drop-recipients"]), "--force");
     assert_eq!(project.file_names(), [".env", "identity.txt"]);
-}
-
-/// A stderr on which every write fails, as with a full disk or a closed pipe.
-fn unwritable_stderr() -> Stdio {
-    let (reader, writer) = std::io::pipe().unwrap();
-    drop(reader);
-    writer.into()
 }
 
 #[test]
