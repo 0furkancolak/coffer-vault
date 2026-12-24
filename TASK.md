@@ -1,4 +1,4 @@
-# env-vault
+# coffer-vault
 
 .env dosyalarını şifreli saklar (direnv + age).
 
