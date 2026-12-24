@@ -1,0 +1,23 @@
+mod cli;
+mod commands;
+mod dotenv;
+mod identity;
+mod launch;
+mod storage;
+mod vault;
+
+use std::process::ExitCode;
+
+fn main() -> ExitCode {
+    let arguments = match cli::parse() {
+        Ok(arguments) => arguments,
+        Err(exit_code) => return exit_code,
+    };
+    match commands::execute(arguments) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) => {
+            eprintln!("env-vault: {error:#}");
+            commands::exit_code_for(&error)
+        }
+    }
+}

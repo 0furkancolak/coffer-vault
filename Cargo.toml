@@ -1,0 +1,14 @@
+[package]
+name = "env-vault"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.89"
+description = "Keeps .env files encrypted with age and hands them to a single process"
+publish = false
+
+[dependencies]
+age = { version = "0.13.0", default-features = false }
+anyhow = "1.0.105"
+clap = { version = "4.6.10", features = ["derive", "env"] }
+rpassword = "8.0.0"
+tempfile = "3.27.0"
