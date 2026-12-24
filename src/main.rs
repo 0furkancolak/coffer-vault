@@ -3,6 +3,7 @@ mod commands;
 mod dotenv;
 mod identity;
 mod launch;
+mod messages;
 mod source;
 mod storage;
 mod vault;
@@ -17,7 +18,7 @@ fn main() -> ExitCode {
     match commands::execute(arguments) {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
-            eprintln!("coffer-vault: {error:#}");
+            messages::tell(format_args!("coffer-vault: {error:#}"));
             commands::exit_code_for(&error)
         }
     }

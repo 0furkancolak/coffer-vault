@@ -32,5 +32,16 @@ impl std::error::Error for LaunchError {}
 /// and no parent holding the values stays behind. Returns only if the command cannot start.
 pub fn replace_process(program: &OsString, arguments: &[OsString], variables: &[Entry]) -> LaunchError {
     let variables = variables.iter().map(|entry| (&entry.name, &entry.value));
-    LaunchError(Command::new(program).args(arguments).envs(variables).exec())
+    let error = Command::new(program).args(arguments).envs(variables).exec();
+    ignore_broken_pipes();
+    LaunchError(error)
+}
+
+/// `exec` restores the default SIGPIPE action for the command. If the command cannot start, that
+/// would kill this process while it reports the error, and the exit code would be lost.
+fn ignore_broken_pipes() {
+    // SAFETY: SIG_IGN installs no handler, and no other thread is running.
+    unsafe {
+        libc::signal(libc::SIGPIPE, libc::SIG_IGN);
+    }
 }

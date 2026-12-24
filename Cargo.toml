@@ -10,5 +10,6 @@ publish = false
 age = { version = "0.13.0", default-features = false }
 anyhow = "1.0.105"
 clap = { version = "4.6.10", features = ["derive", "env"] }
+libc = "0.2.192"
 rpassword = "8.0.0"
 tempfile = "3.27.0"

@@ -2,10 +2,15 @@ use std::ffi::OsString;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-use clap::error::ErrorKind;
+use clap::error::{ContextKind, ContextValue, ErrorKind};
 use clap::{Args, Parser, Subcommand};
 
+use crate::messages::tell;
+
 const USAGE_ERROR: u8 = 2;
+const IDENTITY_VARIABLE: &str = "COFFER_VAULT_IDENTITY";
+/// Only the usage line of `run` contains this.
+const RUN_USAGE: &str = "-- <COMMAND>";
 
 /// Keeps a .env file encrypted with age and hands its variables to a single process.
 #[derive(Parser)]
@@ -16,7 +21,7 @@ pub struct Arguments {
     pub file: PathBuf,
 
     /// Private key file [default: ~/.config/coffer-vault/identity.txt]
-    #[arg(short, long, global = true, env = "COFFER_VAULT_IDENTITY")]
+    #[arg(short, long, global = true, env = IDENTITY_VARIABLE)]
     pub identity: Option<PathBuf>,
 
     #[command(subcommand)]
@@ -99,7 +104,41 @@ fn is_help_text(error: &clap::Error) -> bool {
 }
 
 /// Clap's own message repeats the offending argument, which may be a secret typed by mistake
-/// (`coffer-vault set TOKEN hunter2`), so only the kind of problem is shown.
+/// (`coffer-vault set TOKEN hunter2`). Only text that comes from the definitions above is shown.
 fn report_usage_error(error: &clap::Error) {
-    eprintln!("coffer-vault: {}\nSee 'coffer-vault --help'.", error.kind());
+    tell(format_args!("coffer-vault: {}", error.kind()));
+    if let Some(names) = names_of_arguments_at_fault(error) {
+        tell(format_args!("Check: {names}"));
+    }
+    if is_about_run(error) {
+        tell("Hint: put -- before the command, as in 'coffer-vault run -- ls'.");
+    }
+    tell("See 'coffer-vault --help'.");
+}
+
+/// For other kinds of error clap reports the typed text here instead of a defined name.
+fn names_of_arguments_at_fault(error: &clap::Error) -> Option<String> {
+    let has_defined_names = matches!(
+        error.kind(),
+        ErrorKind::MissingRequiredArgument | ErrorKind::InvalidValue | ErrorKind::ArgumentConflict
+    );
+    if !has_defined_names {
+        return None;
+    }
+    let names = match error.get(ContextKind::InvalidArg)? {
+        ContextValue::String(name) => name.clone(),
+        ContextValue::Strings(names) => names.join(", "),
+        _ => return None,
+    };
+    if names.starts_with("--identity") {
+        return Some(format!("{names} or the variable {IDENTITY_VARIABLE}"));
+    }
+    Some(names)
+}
+
+fn is_about_run(error: &clap::Error) -> bool {
+    match error.get(ContextKind::Usage) {
+        Some(ContextValue::StyledStr(usage)) => usage.to_string().contains(RUN_USAGE),
+        _ => false,
+    }
 }

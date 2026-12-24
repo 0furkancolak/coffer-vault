@@ -280,6 +280,7 @@ dependencies = [
  "age",
  "anyhow",
  "clap",
+ "libc",
  "rpassword",
  "tempfile",
 ]

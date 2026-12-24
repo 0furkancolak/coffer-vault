@@ -14,6 +14,7 @@ use crate::cli::{Arguments, Command, EncryptArguments};
 use crate::dotenv::{self, Document};
 use crate::identity;
 use crate::launch::{self, LaunchError};
+use crate::messages::tell;
 use crate::source;
 use crate::storage::{self, Existing, LOCK_TIMEOUT};
 use crate::vault::{self, MAX_PLAINTEXT_BYTES, MAX_VAULT_BYTES, Vault};
@@ -55,7 +56,7 @@ impl Paths {
 
 fn init(paths: &Paths) -> Result<()> {
     let recipient = identity::create(&paths.identity)?;
-    eprintln!("Private key written to {}. Public key:", paths.identity.display());
+    tell(format_args!("Private key written to {}. Public key:", paths.identity.display()));
     writeln!(io::stdout(), "{recipient}")?;
     Ok(())
 }
@@ -88,15 +89,15 @@ fn encrypt(paths: &Paths, options: &EncryptArguments) -> Result<()> {
 
     let existing = if options.force { Existing::Replace } else { Existing::Refuse { advice: USE_FORCE } };
     storage::write_atomically(&paths.vault, &ciphertext, existing)?;
-    eprintln!(
+    tell(format_args!(
         "Encrypted {} variables to {} for {} recipients.",
         vault.document.entries().len(),
         paths.vault.display(),
         vault.recipients.len()
-    );
+    ));
     if !options.keep_source {
         source::remove_unchanged(&options.source, &plaintext)?;
-        eprintln!("Deleted plaintext {}.", options.source.display());
+        tell(format_args!("Deleted plaintext {}.", options.source.display()));
     }
     Ok(())
 }
@@ -156,7 +157,7 @@ fn rekey(paths: &Paths, public_keys: &[String], drop_recipients: bool) -> Result
     let ciphertext = updated.seal()?;
     ensure_recoverable(&ciphertext, &updated, &identity::load(&paths.identity)?)?;
     storage::write_atomically(&paths.vault, &ciphertext, Existing::Replace)?;
-    eprintln!("Encrypted {} for {} recipients.", paths.vault.display(), updated.recipients.len());
+    tell(format_args!("Encrypted {} for {} recipients.", paths.vault.display(), updated.recipients.len()));
     Ok(())
 }
 
@@ -172,7 +173,7 @@ fn set(paths: &Paths, name: &str, empty: bool) -> Result<()> {
     let vault = paths.open_vault()?;
     let updated = Vault { document: vault.document.with_value(name, &value)?, recipients: vault.recipients };
     storage::write_atomically(&paths.vault, &updated.seal()?, Existing::Replace)?;
-    eprintln!("Updated {name} in {}.", paths.vault.display());
+    tell(format_args!("Updated {name} in {}.", paths.vault.display()));
     Ok(())
 }
 

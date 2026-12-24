@@ -422,3 +422,54 @@ fn drop_recipients_alone_asks_for_force() {
     assert_failure_mentions(&project.run(&["encrypt", "--drop-recipients"]), "--force");
     assert_eq!(project.file_names(), [".env", "identity.txt"]);
 }
+
+/// A stderr on which every write fails, as with a full disk or a closed pipe.
+fn unwritable_stderr() -> Stdio {
+    let (reader, writer) = std::io::pipe().unwrap();
+    drop(reader);
+    writer.into()
+}
+
+#[test]
+fn work_is_finished_when_messages_cannot_be_written() {
+    let project = Project::new();
+    project.write_env("A=1");
+    let encrypted = project.prepare(BINARY).arg("encrypt").stderr(unwritable_stderr()).status().unwrap();
+    assert_eq!(encrypted.code(), Some(0));
+    assert_eq!(project.file_names(), [".env.age", "identity.txt"]);
+
+    let mut set = project.prepare(BINARY);
+    let status = set.args(["set", "A", "--empty"]).stderr(unwritable_stderr()).status().unwrap();
+    assert_eq!(status.code(), Some(0));
+    assert_eq!(project.value_of("A"), "");
+}
+
+#[test]
+fn failures_keep_their_exit_code_when_messages_cannot_be_written() {
+    let project = Project::with_vault();
+    let exit_code = |arguments: &[&str]| {
+        project.prepare(BINARY).args(arguments).stderr(unwritable_stderr()).status().unwrap().code()
+    };
+    assert_eq!(exit_code(&["encrypt", "missing"]), Some(1));
+    assert_eq!(exit_code(&["unknown"]), Some(2));
+    assert_eq!(exit_code(&["run", "--", "./missing"]), Some(127));
+}
+
+#[test]
+fn usage_errors_name_the_option_but_not_the_typed_text() {
+    let project = Project::with_vault();
+    assert_failure_mentions(&project.run(&["run", SECRET]), "put -- before the command");
+    assert_failure_mentions(&project.run(&["run"]), "put -- before the command");
+    assert_failure_mentions(&project.run(&["rekey"]), "--recipient <PUBLIC_KEY>");
+    assert_failure_mentions(&project.run(&["set"]), "<NAME>");
+    assert_failure_mentions(&project.run(&["rekey", "-r"]), "--recipient <PUBLIC_KEY>");
+
+    let empty_variable =
+        project.prepare(BINARY).arg("list").env("COFFER_VAULT_IDENTITY", "").output().unwrap();
+    assert_failure_mentions(&empty_variable, "COFFER_VAULT_IDENTITY");
+
+    let option = format!("--{SECRET}");
+    for arguments in [&["set", "A", SECRET][..], &["rekey", SECRET], &["list", &option], &[SECRET]] {
+        assert_failure_mentions(&project.run(arguments), "coffer-vault: ");
+    }
+}
