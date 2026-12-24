@@ -18,6 +18,8 @@ use crate::source;
 use crate::storage::{self, Existing, LOCK_TIMEOUT};
 use crate::vault::{self, MAX_PLAINTEXT_BYTES, MAX_VAULT_BYTES, Vault};
 
+const USE_FORCE: &str = "and was not changed; use --force to replace it";
+
 pub fn execute(arguments: Arguments) -> Result<()> {
     let identity_path = arguments.identity.map_or_else(identity::default_path, Ok)?;
     let paths = Paths { vault: arguments.file, identity: identity_path };
@@ -59,6 +61,7 @@ fn init(paths: &Paths) -> Result<()> {
 }
 
 fn encrypt(paths: &Paths, options: &EncryptArguments) -> Result<()> {
+    ensure!(options.force || !options.drop_recipients, "--drop-recipients can only be used with --force");
     ensure!(
         !source::is_same_file(&options.source, &paths.vault),
         "source and vault are the same file: {}",
@@ -83,7 +86,7 @@ fn encrypt(paths: &Paths, options: &EncryptArguments) -> Result<()> {
         ensure_recoverable(&ciphertext, &vault, &identity::load(&paths.identity)?)?;
     }
 
-    let existing = if options.force { Existing::Replace } else { Existing::Refuse };
+    let existing = if options.force { Existing::Replace } else { Existing::Refuse { advice: USE_FORCE } };
     storage::write_atomically(&paths.vault, &ciphertext, existing)?;
     eprintln!(
         "Encrypted {} variables to {} for {} recipients.",

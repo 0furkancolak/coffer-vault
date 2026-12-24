@@ -1,3 +1,5 @@
+use std::os::unix::fs::PermissionsExt;
+
 use super::*;
 
 #[test]
@@ -13,9 +15,23 @@ fn failed_write_leaves_no_temporary_file() {
     let path = directory.path().join("vault");
     fs::write(&path, "old").unwrap();
 
-    assert!(write_atomically(&path, b"new", Existing::Refuse).is_err());
+    let error = write_atomically(&path, b"new", Existing::Refuse { advice: "advice" }).unwrap_err();
+    assert!(format!("{error:#}").ends_with("it already exists advice"));
     assert_eq!(fs::read(&path).unwrap(), b"old");
     assert_eq!(fs::read_dir(directory.path()).unwrap().count(), 1);
+}
+
+#[test]
+fn new_files_are_private_and_replaced_files_keep_their_mode() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("vault");
+    let mode = || fs::metadata(&path).unwrap().permissions().mode() & 0o777;
+
+    write_atomically(&path, b"new", Existing::Replace).unwrap();
+    assert_eq!(mode(), 0o600);
+    fs::set_permissions(&path, fs::Permissions::from_mode(0o644)).unwrap();
+    write_atomically(&path, b"newer", Existing::Replace).unwrap();
+    assert_eq!(mode(), 0o644);
 }
 
 #[test]

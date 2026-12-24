@@ -55,8 +55,14 @@ Vault yolu `--file` ile (varsayılan `.env.age`), özel anahtar yolu `--identity
 Açık anahtarlar yaklaşık 2000 karakter olduğu için dosyadan okumak rahattır. `-r` verildiğinde yalnızca sayılan anahtarlar kullanılır, bu yüzden kendi anahtarınızı da eklemeniz gerekir:
 
 ```sh
-coffer-vault init > ben.pub      # anahtar önceden varsa identity.txt dosyasının ilk satırında yazar
+coffer-vault init > ben.pub
 coffer-vault encrypt -r "$(cat ben.pub)" -r "$(cat ayse.pub)"
+```
+
+Anahtarı önceden oluşturduysanız açık anahtarınız `identity.txt` dosyasının ilk satırında, `# public key: ` yazısından sonra durur. `-r` yalnızca `age1pq...` ile başlayan kısmı kabul eder. Bu kısım şu komutla alınabilir:
+
+```sh
+sed -n 's/^# public key: //p' ~/.config/coffer-vault/identity.txt > ben.pub
 ```
 
 Alıcı listesi sonradan `rekey` ile değiştirilebilir. Yeni liste eskisinin yerine geçer, içerik aynı kalır:
@@ -71,7 +77,7 @@ Yeni listede eksik kalan biri varsa komut hata verir. Birini bilerek çıkarmak 
 
 **Şifreleme.** Tamamı `age` crate'indedir, bu projede kriptografik kod yoktur. age'in hibrit (kuantum sonrası) `age1pq` anahtarları kullanılır. Vault sıradan bir age dosyasıdır ve `age -d` ile açılabilir (age 1.3.2 ile denendi). age, bir dosyanın kimlere şifrelendiğini göstermez. `set` herkese yeniden şifreleyebilsin diye alıcı listesi şifreli metnin ilk satırında yorum olarak durur.
 
-**Yazma.** Yeni içerik aynı klasörde geçici dosyaya yazılır, diske işlenir ve eskisinin yerine taşınır. İşlem yarıda kesilirse eski vault olduğu gibi kalır. Geçici dosyada da yalnızca şifreli metin bulunur. Eşzamanlı düzenlemeler klasör kilidiyle sıraya girer, kilit 10 saniyede alınamazsa hata verilir.
+**Yazma.** Yeni içerik aynı klasörde geçici dosyaya yazılır, diske işlenir ve eskisinin yerine taşınır. İşlem yarıda kesilirse eski vault olduğu gibi kalır. Geçici dosyada da yalnızca şifreli metin bulunur. Yeni vault 0600 izniyle oluşur, var olan vault'un izinleri düzenlemede korunur. Eşzamanlı düzenlemeler klasör kilidiyle sıraya girer, kilit 10 saniyede alınamazsa hata verilir.
 
 **Açık dosyanın silinmesi.** `encrypt`, `.env` dosyasını silmeden önce şifreli metni sizin anahtarınızla açar ve içeriğin aynı olduğunu doğrular. Açamıyorsa hiçbir şeyi değiştirmez. Kaynak, kilit alındıktan sonra okunur ve silinmeden hemen önce yeniden karşılaştırılır. Arada değiştiyse silinmez ve hata verilir.
 

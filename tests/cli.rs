@@ -123,7 +123,15 @@ fn init_creates_a_private_file_and_prints_the_public_key() {
     assert!(stdout(&output).starts_with("age1pq1"));
     assert!(!stderr(&output).contains("AGE-SECRET-KEY"));
     assert_eq!(fs::metadata(&identity).unwrap().permissions().mode() & 0o777, 0o600);
-    assert!(!create().status.success());
+
+    let before = fs::read(&identity).unwrap();
+    let repeated = create();
+    assert_failure_mentions(
+        &repeated,
+        "already exists and was not changed; it holds your current private key",
+    );
+    assert!(!stderr(&repeated).contains("os error"));
+    assert_eq!(fs::read(&identity).unwrap(), before);
 }
 
 #[test]
@@ -156,7 +164,9 @@ fn encrypt_refuses_to_replace_a_vault_without_force() {
     let before = project.vault_bytes();
     project.write_env("NEW=1");
 
-    assert!(!project.run(&["encrypt"]).status.success());
+    let refused = project.run(&["encrypt"]);
+    assert_failure_mentions(&refused, "already exists and was not changed; use --force to replace it");
+    assert!(!stderr(&refused).contains("os error"));
     assert_eq!(project.vault_bytes(), before);
     assert!(project.path(".env").exists());
 
@@ -389,4 +399,26 @@ fn rekey_changes_who_can_open_the_vault() {
     share();
     assert_failure_mentions(&colleague.run(&["list"]), "cannot decrypt");
     assert_eq!(owner.value_of("TOKEN"), SECRET);
+}
+
+#[test]
+fn edits_keep_the_permissions_of_the_vault() {
+    let project = Project::with_vault();
+    let vault = project.path(".env.age");
+    let mode = || fs::metadata(&vault).unwrap().permissions().mode() & 0o777;
+    assert_eq!(mode(), 0o600);
+
+    fs::set_permissions(&vault, fs::Permissions::from_mode(0o644)).unwrap();
+    assert_success(&project.set("TOKEN", "x"));
+    assert_eq!(mode(), 0o644);
+    assert_success(&project.run(&["rekey", "-r", &public_key(&project)]));
+    assert_eq!(mode(), 0o644);
+}
+
+#[test]
+fn drop_recipients_alone_asks_for_force() {
+    let project = Project::new();
+    project.write_env("A=1");
+    assert_failure_mentions(&project.run(&["encrypt", "--drop-recipients"]), "--force");
+    assert_eq!(project.file_names(), [".env", "identity.txt"]);
 }

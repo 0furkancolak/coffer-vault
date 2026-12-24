@@ -14,6 +14,7 @@ use anyhow::{Context, Result, anyhow, bail, ensure};
 use crate::storage::{self, Existing};
 
 const DEFAULT_LOCATION: &str = ".config/coffer-vault/identity.txt";
+const KEY_KEPT: &str = "and was not changed; it holds your current private key";
 const MAX_IDENTITY_FILE_BYTES: u64 = 64 * 1024;
 const GROUP_AND_OTHERS: u32 = 0o077;
 
@@ -31,7 +32,7 @@ pub fn create(path: &Path) -> Result<Recipient> {
 
     let directory = storage::parent_directory(path);
     fs::create_dir_all(directory).with_context(|| format!("cannot create {}", directory.display()))?;
-    storage::write_atomically(path, contents.as_bytes(), Existing::Refuse)?;
+    storage::write_atomically(path, contents.as_bytes(), Existing::Refuse { advice: KEY_KEPT })?;
     Ok(recipient)
 }
 

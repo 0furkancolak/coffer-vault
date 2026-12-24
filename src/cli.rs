@@ -73,7 +73,7 @@ pub struct EncryptArguments {
     pub force: bool,
 
     /// With --force, allow recipients of the replaced vault to lose access
-    #[arg(long, requires = "force")]
+    #[arg(long)]
     pub drop_recipients: bool,
 }
 
