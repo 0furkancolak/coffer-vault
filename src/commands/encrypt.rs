@@ -31,7 +31,7 @@ pub fn encrypt(session: &Session, options: &EncryptArguments) -> Result<()> {
 
     // The source is read after the wait for the lock, so an edit made meanwhile is included.
     let _lock = storage::lock_directory_of(&session.vault, LOCK_TIMEOUT)?;
-    let plaintext = source::read(&options.source)?;
+    let plaintext = source::read(&options.source).context("cannot open the source file")?;
     let vault = Vault {
         recipients: chosen_recipients(session, &options.recipients)?,
         document: parse_source(&plaintext)?,

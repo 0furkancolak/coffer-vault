@@ -16,7 +16,7 @@ fn main() -> ExitCode {
         Err(exit_code) => return exit_code,
     };
     match commands::execute(arguments) {
-        Ok(()) => ExitCode::SUCCESS,
+        Ok(exit_code) => exit_code,
         Err(error) => {
             messages::tell(format_args!("coffer-vault: {error:#}"));
             commands::exit_code_for(&error)

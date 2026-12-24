@@ -12,7 +12,10 @@ pub struct Entry {
     pub name: String,
     pub value: String,
     line: usize,
+    raw_name: Range<usize>,
     raw_value: Range<usize>,
+    /// Every line of the assignment, including the last line break.
+    raw_lines: Range<usize>,
 }
 
 /// A valid `.env` file: the original text and the assignments found in it.
@@ -86,15 +89,32 @@ impl Document {
         &self.entries
     }
 
+    pub fn entry(&self, name: &str) -> Option<&Entry> {
+        self.entries.iter().find(|entry| entry.name == name)
+    }
+
     /// Returns the document with one variable changed or appended. Everything else, including
     /// comments, stays as it was.
     pub fn with_value(&self, name: &str, value: &str) -> Result<Self, ParseError> {
         let quoted = quote(value);
         let mut text = self.text.clone();
-        match self.entries.iter().find(|entry| entry.name == name) {
+        match self.entry(name) {
             Some(entry) => text.replace_range(entry.raw_value.clone(), &quoted),
             None => append_assignment(&mut text, name, &quoted),
         }
+        Self::parse(text)
+    }
+
+    /// Removes the lines of an assignment, with any comment on them.
+    pub fn without(&self, entry: &Entry) -> Result<Self, ParseError> {
+        let mut text = self.text.clone();
+        text.replace_range(entry.raw_lines.clone(), "");
+        Self::parse(text)
+    }
+
+    pub fn renamed(&self, entry: &Entry, new_name: &str) -> Result<Self, ParseError> {
+        let mut text = self.text.clone();
+        text.replace_range(entry.raw_name.clone(), new_name);
         Self::parse(text)
     }
 }

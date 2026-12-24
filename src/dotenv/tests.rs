@@ -116,3 +116,21 @@ fn editing_rejects_nul() {
     let error = parse("A=1").with_value("A", "x\0").err().unwrap();
     assert_eq!(error.problem, Problem::NulByte);
 }
+
+#[test]
+fn removing_takes_the_whole_assignment_and_nothing_else() {
+    let document = parse("\u{feff}# top\n  export A=1 # why\r\n\n# b\nB=\"x\ny\" # z\nC=3");
+    let without = |name: &str| document.without(document.entry(name).unwrap()).unwrap().text().to_owned();
+    assert_eq!(without("A"), "\u{feff}# top\n\n# b\nB=\"x\ny\" # z\nC=3");
+    assert_eq!(without("B"), "\u{feff}# top\n  export A=1 # why\r\n\n# b\nC=3");
+    assert_eq!(without("C"), "\u{feff}# top\n  export A=1 # why\r\n\n# b\nB=\"x\ny\" # z\n");
+}
+
+#[test]
+fn renaming_changes_only_the_name() {
+    let document = parse("# A\n export  A = A # A\nexport=2\n");
+    let renamed = document.renamed(document.entry("A").unwrap(), "LONGER").unwrap();
+    assert_eq!(renamed.text(), "# A\n export  LONGER = A # A\nexport=2\n");
+    let renamed = renamed.renamed(renamed.entry("export").unwrap(), "B").unwrap();
+    assert_eq!(renamed.text(), "# A\n export  LONGER = A # A\nB=2\n");
+}

@@ -15,9 +15,9 @@ use anyhow::{Context, Result, ensure};
 use crate::storage;
 use crate::vault::MAX_PLAINTEXT_BYTES;
 
+/// Callers add which file it is, without its path.
 pub fn read(path: &Path) -> Result<Vec<u8>> {
-    let file = File::open(path).context("cannot open the source file")?;
-    storage::read_limited(file, MAX_PLAINTEXT_BYTES).context("cannot read the source file")
+    storage::read_limited(File::open(path)?, MAX_PLAINTEXT_BYTES)
 }
 
 pub fn is_same_file(first: &Path, second: &Path) -> bool {

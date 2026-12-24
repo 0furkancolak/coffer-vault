@@ -5,7 +5,7 @@ use std::io::{self, IsTerminal};
 use anyhow::{Context, Result, ensure};
 
 use super::Session;
-use crate::dotenv::{self, Document};
+use crate::dotenv::{self, Document, Entry};
 use crate::messages::tell;
 use crate::storage::{self, Existing, LOCK_TIMEOUT};
 use crate::vault::{MAX_PLAINTEXT_BYTES, Vault};
@@ -22,6 +22,28 @@ pub fn set(session: &Session, name: &str, empty: bool) -> Result<()> {
     edit(session, |document| Ok(document.with_value(name, &value)?))?;
     tell(format_args!("Updated {name} in {}.", session.vault.display()));
     Ok(())
+}
+
+pub fn unset(session: &Session, name: &str) -> Result<()> {
+    edit(session, |document| Ok(document.without(existing(document, name)?)?))?;
+    tell(format_args!("Removed {name} from {}.", session.vault.display()));
+    Ok(())
+}
+
+pub fn rename(session: &Session, old_name: &str, new_name: &str) -> Result<()> {
+    ensure!(dotenv::is_valid_name(new_name), "the new name is an invalid variable name");
+    edit(session, |document| {
+        let entry = existing(document, old_name)?;
+        ensure!(document.entry(new_name).is_none(), "a variable with the new name already exists");
+        Ok(document.renamed(entry, new_name)?)
+    })?;
+    tell(format_args!("Renamed {old_name} to {new_name} in {}.", session.vault.display()));
+    Ok(())
+}
+
+/// The name is not repeated, because it may be a value typed in the wrong place.
+fn existing<'a>(document: &'a Document, name: &str) -> Result<&'a Entry> {
+    document.entry(name).context("the vault has no such variable")
 }
 
 /// Replaces the document of the vault. The recipients stay the same.

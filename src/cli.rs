@@ -41,6 +41,10 @@ pub enum Command {
         #[arg(long)]
         empty: bool,
     },
+    /// Remove one variable
+    Unset { name: String },
+    /// Give one variable a new name; its value, place and comment stay
+    Rename { old_name: String, new_name: String },
     /// Encrypt an existing vault to a new list of public keys
     Rekey {
         /// Public key that may open the vault; repeatable, include your own
@@ -52,8 +56,17 @@ pub enum Command {
     },
     /// Print variable names, never values
     List,
+    /// Compare the names in the vault with an example file; exit code 3 means they differ
+    Check {
+        /// File in .env format; its values are ignored
+        #[arg(default_value = ".env.example")]
+        example: PathBuf,
+    },
     /// Replace coffer-vault with a command that receives the variables
     Run {
+        /// Pass only these variables of the vault, separated by commas
+        #[arg(long, value_name = "NAMES", value_delimiter = ',')]
+        only: Option<Vec<String>>,
         #[arg(last = true, required = true)]
         command: Vec<OsString>,
     },

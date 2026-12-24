@@ -30,7 +30,7 @@ impl std::error::Error for LaunchError {}
 
 /// Turns this process into the command, so signals, exit status and terminal need no forwarding
 /// and no parent holding the values stays behind. Returns only if the command cannot start.
-pub fn replace_process(program: &OsString, arguments: &[OsString], variables: &[Entry]) -> LaunchError {
+pub fn replace_process(program: &OsString, arguments: &[OsString], variables: &[&Entry]) -> LaunchError {
     let variables = variables.iter().map(|entry| (&entry.name, &entry.value));
     let error = Command::new(program).args(arguments).envs(variables).exec();
     ignore_broken_pipes();

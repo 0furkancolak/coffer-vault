@@ -1,3 +1,5 @@
+use std::ops::Range;
+
 use super::{Entry, ParseError, Problem, is_valid_name};
 
 /// Characters that lose their special meaning after a backslash inside double quotes.
@@ -85,7 +87,9 @@ impl<'a> Parser<'a> {
 
     fn read_entry(&mut self) -> Result<Entry, ParseError> {
         let line = self.line;
-        let name = self.read_name()?;
+        let first_line_start = self.position;
+        let raw_name = self.read_name()?;
+        let name = self.text[raw_name.clone()].to_owned();
         let value_start = self.position;
         self.skip_inline_space();
         let quoted_start = self.position;
@@ -102,19 +106,20 @@ impl<'a> Parser<'a> {
             return Err(ParseError { line, problem: Problem::NulByte });
         }
         self.finish_line()?;
-        Ok(Entry { name, value, line, raw_value })
+        Ok(Entry { name, value, line, raw_name, raw_value, raw_lines: first_line_start..self.position })
     }
 
-    /// Reads up to and including the equals sign.
-    fn read_name(&mut self) -> Result<String, ParseError> {
+    /// Reads up to and including the equals sign. Returns where the name is.
+    fn read_name(&mut self) -> Result<Range<usize>, ParseError> {
         let (declaration, _) =
             self.rest_of_line().split_once('=').ok_or_else(|| self.error(Problem::MissingEquals))?;
+        let declaration_end = self.position + declaration.trim_end_matches(is_inline_space).len();
         let name = without_export(declaration.trim_matches(is_inline_space));
         if !is_valid_name(name) {
             return Err(self.error(Problem::InvalidName));
         }
         self.position += declaration.len() + '='.len_utf8();
-        Ok(name.to_owned())
+        Ok(declaration_end - name.len()..declaration_end)
     }
 
     /// Leaves the position right after the value, before any trailing space or comment.

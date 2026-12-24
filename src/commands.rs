@@ -1,5 +1,6 @@
 //! Dispatches subcommands. The larger ones have their own module.
 
+mod check;
 mod edit;
 mod encrypt;
 mod keys;
@@ -16,12 +17,13 @@ use age::pq::Identity;
 use anyhow::{Context, Result};
 
 use crate::cli::{Arguments, Command};
+use crate::dotenv::{Document, Entry};
 use crate::identity;
 use crate::launch::{self, LaunchError};
 use crate::storage;
 use crate::vault::{MAX_VAULT_BYTES, Vault};
 
-pub fn execute(arguments: Arguments) -> Result<()> {
+pub fn execute(arguments: Arguments) -> Result<ExitCode> {
     let session = Session {
         vault: arguments.file,
         identity_path: arguments.identity.map_or_else(identity::default_path, Ok)?,
@@ -31,10 +33,14 @@ pub fn execute(arguments: Arguments) -> Result<()> {
         Command::Init => keys::init(&session),
         Command::Encrypt(options) => encrypt::encrypt(&session, &options),
         Command::Set { name, empty } => edit::set(&session, &name, empty),
+        Command::Unset { name } => edit::unset(&session, &name),
+        Command::Rename { old_name, new_name } => edit::rename(&session, &old_name, &new_name),
         Command::Rekey { recipients, drop_recipients } => keys::rekey(&session, &recipients, drop_recipients),
         Command::List => list(&session),
-        Command::Run { command } => run(&session, &command),
-    }
+        Command::Check { example } => return check::check(&session, &example),
+        Command::Run { only, command } => run(&session, only.as_deref(), &command),
+    }?;
+    Ok(ExitCode::SUCCESS)
 }
 
 pub fn exit_code_for(error: &anyhow::Error) -> ExitCode {
@@ -77,8 +83,20 @@ fn list(session: &Session) -> Result<()> {
     Ok(())
 }
 
-fn run(session: &Session, command: &[OsString]) -> Result<()> {
+fn run(session: &Session, only: Option<&[String]>, command: &[OsString]) -> Result<()> {
     let (program, arguments) = command.split_first().context("no command given")?;
     let vault = session.open_vault()?;
-    Err(launch::replace_process(program, arguments, vault.document.entries()).into())
+    let variables = match only {
+        Some(names) => select(&vault.document, names)?,
+        None => vault.document.entries().iter().collect(),
+    };
+    Err(launch::replace_process(program, arguments, &variables).into())
+}
+
+/// An unknown name is an error, so that a typing mistake does not start a half-configured command.
+fn select<'a>(document: &'a Document, names: &[String]) -> Result<Vec<&'a Entry>> {
+    let find = |(index, name): (usize, &String)| {
+        document.entry(name).with_context(|| format!("name {} of --only is not in the vault", index + 1))
+    };
+    names.iter().enumerate().map(find).collect()
 }
