@@ -44,7 +44,7 @@ pub fn remove_unchanged(path: &Path, encrypted: &[u8]) -> Result<()> {
     ensure!(
         current == encrypted,
         "{} changed during encryption and was not deleted; the vault holds the earlier version, \
-         run encrypt --force to include the change",
+         run the command again (encrypt needs --force) to include it",
         path.display()
     );
     fs::remove_file(path).with_context(|| format!("cannot delete plaintext {}", path.display()))

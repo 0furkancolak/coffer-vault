@@ -4,6 +4,7 @@ mod parser;
 #[cfg(test)]
 mod tests;
 
+use std::collections::HashMap;
 use std::fmt;
 use std::ops::Range;
 
@@ -22,6 +23,13 @@ pub struct Entry {
 pub struct Document {
     text: String,
     entries: Vec<Entry>,
+}
+
+/// The names a merge touched, in the order of the merged file.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct MergedNames {
+    pub added: Vec<String>,
+    pub changed: Vec<String>,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -103,6 +111,39 @@ impl Document {
             None => append_assignment(&mut text, name, &quoted),
         }
         Self::parse(text)
+    }
+
+    /// Takes over every name and value of another document. Its comments are not copied.
+    pub fn merged(&self, other: &Self) -> Result<(Self, MergedNames), ParseError> {
+        let current: HashMap<&str, &Entry> =
+            self.entries.iter().map(|entry| (entry.name.as_str(), entry)).collect();
+        let mut names = MergedNames::default();
+        let mut replacements = Vec::new();
+        let mut additions = Vec::new();
+        for new in &other.entries {
+            match current.get(new.name.as_str()) {
+                Some(old) if old.value == new.value => {}
+                Some(old) => {
+                    names.changed.push(new.name.clone());
+                    replacements.push((old.raw_value.clone(), quote(&new.value)));
+                }
+                None => {
+                    names.added.push(new.name.clone());
+                    additions.push(new);
+                }
+            }
+        }
+
+        let mut text = self.text.clone();
+        // From the end to the start, so that earlier positions stay valid.
+        replacements.sort_by_key(|(position, _)| std::cmp::Reverse(position.start));
+        for (position, value) in replacements {
+            text.replace_range(position, &value);
+        }
+        for new in additions {
+            append_assignment(&mut text, &new.name, &quote(&new.value));
+        }
+        Ok((Self::parse(text)?, names))
     }
 
     /// Removes the lines of an assignment, with any comment on them.

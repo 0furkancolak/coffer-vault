@@ -4,6 +4,7 @@ mod check;
 mod edit;
 mod encrypt;
 mod keys;
+mod merge;
 mod safety;
 
 use std::cell::OnceCell;
@@ -32,6 +33,7 @@ pub fn execute(arguments: Arguments) -> Result<ExitCode> {
     match arguments.command {
         Command::Init => keys::init(&session),
         Command::Encrypt(options) => encrypt::encrypt(&session, &options),
+        Command::Merge(options) => merge::merge(&session, &options),
         Command::Set { name, empty } => edit::set(&session, &name, empty),
         Command::Unset { name } => edit::unset(&session, &name),
         Command::Rename { old_name, new_name } => edit::rename(&session, &old_name, &new_name),

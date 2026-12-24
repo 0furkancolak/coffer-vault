@@ -1,5 +1,7 @@
 //! `encrypt`: from a plaintext file to a vault.
 
+use std::path::Path;
+
 use age::pq::Recipient;
 use anyhow::{Context, Result, ensure};
 
@@ -16,22 +18,14 @@ const USE_FORCE: &str = "and was not changed; use --force to replace it";
 
 pub fn encrypt(session: &Session, options: &EncryptArguments) -> Result<()> {
     ensure!(options.force || !options.drop_recipients, "--drop-recipients can only be used with --force");
-    ensure!(
-        !source::is_same_file(&options.source, &session.vault),
-        "source and vault are the same file: {}",
-        session.vault.display()
-    );
-    if !options.keep_source {
-        source::ensure_removable(&options.source)?;
-    }
-
+    ensure_usable_source(session, &options.source, options.keep_source)?;
     if needs_own_key(session, options) {
         session.identity()?;
     }
 
     // The source is read after the wait for the lock, so an edit made meanwhile is included.
     let _lock = storage::lock_directory_of(&session.vault, LOCK_TIMEOUT)?;
-    let plaintext = source::read(&options.source).context("cannot open the source file")?;
+    let plaintext = read_source(&options.source)?;
     let vault = Vault {
         recipients: chosen_recipients(session, &options.recipients)?,
         document: parse_source(&plaintext)?,
@@ -53,9 +47,27 @@ pub fn encrypt(session: &Session, options: &EncryptArguments) -> Result<()> {
         vault.recipients.len()
     ));
     if !options.keep_source {
-        source::remove_unchanged(&options.source, &plaintext)?;
-        tell(format_args!("Deleted plaintext {}.", options.source.display()));
+        delete_source(&options.source, &plaintext)?;
     }
+    Ok(())
+}
+
+pub fn ensure_usable_source(session: &Session, source: &Path, keep_source: bool) -> Result<()> {
+    ensure!(
+        !source::is_same_file(source, &session.vault),
+        "source and vault are the same file: {}",
+        session.vault.display()
+    );
+    if keep_source { Ok(()) } else { source::ensure_removable(source) }
+}
+
+pub fn read_source(source: &Path) -> Result<Vec<u8>> {
+    source::read(source).context("cannot open the source file")
+}
+
+pub fn delete_source(source: &Path, plaintext: &[u8]) -> Result<()> {
+    source::remove_unchanged(source, plaintext)?;
+    tell(format_args!("Deleted plaintext {}.", source.display()));
     Ok(())
 }
 
@@ -66,7 +78,7 @@ fn needs_own_key(session: &Session, options: &EncryptArguments) -> bool {
 }
 
 /// The whole source is parsed first, so that errors carry its own line numbers.
-fn parse_source(plaintext: &[u8]) -> Result<Document> {
+pub fn parse_source(plaintext: &[u8]) -> Result<Document> {
     let document = Document::parse_bytes(plaintext.to_vec()).context("cannot parse the source file")?;
     Ok(Document::parse(vault::without_recipient_lines(document.text()).to_owned())?)
 }

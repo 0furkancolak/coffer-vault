@@ -134,3 +134,11 @@ fn renaming_changes_only_the_name() {
     let renamed = renamed.renamed(renamed.entry("export").unwrap(), "B").unwrap();
     assert_eq!(renamed.text(), "# A\n export  LONGER = A # A\nB=2\n");
 }
+
+#[test]
+fn merging_updates_in_place_and_appends_the_rest() {
+    let document = parse("# top\nA=1 # a\nB=2\nC=3");
+    let (merged, names) = document.merged(&parse("# ignored\nNEW=n\nC=long value\nB=2\nA=x\n")).unwrap();
+    assert_eq!(merged.text(), "# top\nA='x' # a\nB=2\nC='long value'\nNEW='n'\n");
+    assert_eq!(names, MergedNames { added: vec!["NEW".into()], changed: vec!["C".into(), "A".into()] });
+}

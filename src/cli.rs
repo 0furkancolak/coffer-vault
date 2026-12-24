@@ -34,6 +34,8 @@ pub enum Command {
     Init,
     /// Encrypt a .env file, then delete the plaintext original
     Encrypt(EncryptArguments),
+    /// Add new and changed variables of a .env file to the vault, then delete the file
+    Merge(MergeArguments),
     /// Add or change one variable; the value is read from a hidden prompt or from stdin
     Set {
         name: String,
@@ -93,6 +95,16 @@ pub struct EncryptArguments {
     /// With --force, allow recipients of the replaced vault to lose access
     #[arg(long)]
     pub drop_recipients: bool,
+}
+
+#[derive(Args)]
+pub struct MergeArguments {
+    /// Plaintext file to merge; its comments are not copied
+    pub source: PathBuf,
+
+    /// Do not delete the plaintext file
+    #[arg(long)]
+    pub keep_source: bool,
 }
 
 pub fn parse() -> Result<Arguments, ExitCode> {
