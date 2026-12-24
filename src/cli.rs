@@ -15,8 +15,8 @@ pub struct Arguments {
     #[arg(short, long, global = true, default_value = ".env.age")]
     pub file: PathBuf,
 
-    /// Private key file [default: ~/.config/env-vault/identity.txt]
-    #[arg(short, long, global = true, env = "ENV_VAULT_IDENTITY")]
+    /// Private key file [default: ~/.config/coffer-vault/identity.txt]
+    #[arg(short, long, global = true, env = "COFFER_VAULT_IDENTITY")]
     pub identity: Option<PathBuf>,
 
     #[command(subcommand)]
@@ -33,7 +33,7 @@ pub enum Command {
     Set { name: String },
     /// Print variable names, never values
     List,
-    /// Replace env-vault with a command that receives the variables
+    /// Replace coffer-vault with a command that receives the variables
     Run {
         #[arg(last = true, required = true)]
         command: Vec<OsString>,
@@ -81,7 +81,7 @@ fn is_help_text(error: &clap::Error) -> bool {
 }
 
 /// Clap's own message repeats the offending argument, which may be a secret typed by mistake
-/// (`env-vault set TOKEN hunter2`), so only the kind of problem is shown.
+/// (`coffer-vault set TOKEN hunter2`), so only the kind of problem is shown.
 fn report_usage_error(error: &clap::Error) {
-    eprintln!("env-vault: {}\nSee 'env-vault --help'.", error.kind());
+    eprintln!("coffer-vault: {}\nSee 'coffer-vault --help'.", error.kind());
 }

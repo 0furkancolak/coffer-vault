@@ -13,7 +13,7 @@ use anyhow::{Context, Result, anyhow, bail, ensure};
 
 use crate::storage::{self, Existing};
 
-const DEFAULT_LOCATION: &str = ".config/env-vault/identity.txt";
+const DEFAULT_LOCATION: &str = ".config/coffer-vault/identity.txt";
 const MAX_IDENTITY_FILE_BYTES: u64 = 64 * 1024;
 const GROUP_AND_OTHERS: u32 = 0o077;
 
@@ -37,7 +37,7 @@ pub fn create(path: &Path) -> Result<Recipient> {
 
 pub fn load(path: &Path) -> Result<Identity> {
     let file = File::open(path)
-        .with_context(|| format!("cannot open private key {} (see 'env-vault init')", path.display()))?;
+        .with_context(|| format!("cannot open private key {} (see 'coffer-vault init')", path.display()))?;
     let mode = file.metadata()?.permissions().mode();
     ensure!(
         mode & GROUP_AND_OTHERS == 0,

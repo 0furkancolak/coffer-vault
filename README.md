@@ -1,4 +1,4 @@
-# env-vault
+# coffer-vault
 
 `.env` dosyasını [age](https://age-encryption.org) ile şifreli saklayan küçük bir komut satırı aracı. Değişkenler diske açık yazılmadan tek bir komuta verilir. direnv ile age'in birlikte yaptığı işin sade hâlidir.
 
@@ -12,8 +12,8 @@
 Rust 1.89 veya daha yenisi gerekir. `cargo install --locked --path .` ile kurulabilir.
 
 ```console
-$ env-vault init
-Private key written to /home/ali/.config/env-vault/identity.txt. Public key:
+$ coffer-vault init
+Private key written to /home/ali/.config/coffer-vault/identity.txt. Public key:
 age1pq1dujyzr54ynu23wawq4fu94gct054xgdux...
 
 $ cat .env
@@ -21,19 +21,19 @@ $ cat .env
 export DB_URL="postgres://u:demo@h/x" # c
 PORT=8080
 
-$ env-vault encrypt
+$ coffer-vault encrypt
 Encrypted 2 variables to .env.age for 1 recipients.
 Deleted plaintext .env.
 
-$ env-vault list
+$ coffer-vault list
 DB_URL
 PORT
 
-$ env-vault set PORT
+$ coffer-vault set PORT
 Value for PORT:
 Updated PORT in .env.age.
 
-$ env-vault run -- sh -c 'echo $PORT'
+$ coffer-vault run -- sh -c 'echo $PORT'
 9999
 ```
 
@@ -47,22 +47,22 @@ $ env-vault run -- sh -c 'echo $PORT'
 | `list` | Adları dosyadaki sırayla yazdırır. |
 | `run -- KOMUT` | Komutu, vault'taki değişkenler ortamına eklenmiş olarak çalıştırır. |
 
-Vault yolu `--file` ile (varsayılan `.env.age`), özel anahtar yolu `--identity` veya `ENV_VAULT_IDENTITY` ile seçilebilir.
+Vault yolu `--file` ile (varsayılan `.env.age`), özel anahtar yolu `--identity` veya `COFFER_VAULT_IDENTITY` ile seçilebilir.
 
 ### Birden çok kişi
 
 Açık anahtarlar yaklaşık 2000 karakter olduğu için dosyadan okumak rahattır. `-r` verildiğinde yalnızca sayılan anahtarlar kullanılır, bu yüzden kendi anahtarınızı da eklemeniz gerekir:
 
 ```sh
-env-vault init > ben.pub      # anahtar önceden varsa identity.txt dosyasının ilk satırında yazar
-env-vault encrypt -r "$(cat ben.pub)" -r "$(cat ayse.pub)"
+coffer-vault init > ben.pub      # anahtar önceden varsa identity.txt dosyasının ilk satırında yazar
+coffer-vault encrypt -r "$(cat ben.pub)" -r "$(cat ayse.pub)"
 ```
 
 Alıcı listesi sonradan şöyle değiştirilebilir. Açık metin yalnızca borudan geçer, bunun için `age` komutu gerekir:
 
 ```sh
-age -d -i ~/.config/env-vault/identity.txt .env.age |
-  env-vault encrypt /dev/stdin --keep-source --force -r "$(cat ben.pub)"
+age -d -i ~/.config/coffer-vault/identity.txt .env.age |
+  coffer-vault encrypt /dev/stdin --keep-source --force -r "$(cat ben.pub)"
 ```
 
 ## Nasıl çalışır
@@ -73,7 +73,7 @@ age -d -i ~/.config/env-vault/identity.txt .env.age |
 
 **Açık dosyanın silinmesi.** `encrypt`, `.env` dosyasını silmeden önce şifreli metni sizin anahtarınızla açar ve içeriğin aynı olduğunu doğrular. Açamıyorsa hiçbir şeyi değiştirmez.
 
-**`run`.** env-vault kendini komutla değiştirir (`exec`). Arada bekleyen ikinci bir süreç kalmaz, sinyaller ve çıkış kodu doğrudan komuta aittir. Komut bulunamazsa 127, çalıştırılamazsa 126 döner. Aynı adlı değişken ortamda da varsa vault'taki değer geçerli olur.
+**`run`.** coffer-vault kendini komutla değiştirir (`exec`). Arada bekleyen ikinci bir süreç kalmaz, sinyaller ve çıkış kodu doğrudan komuta aittir. Komut bulunamazsa 127, çalıştırılamazsa 126 döner. Aynı adlı değişken ortamda da varsa vault'taki değer geçerli olur.
 
 **Değerlerin gizliliği.** Değer hiçbir komutta argüman olarak alınmaz. Hata iletileri satır numarasını ve sorunun türünü söyler, satırın içeriğini veya yanlış yazılan argümanı tekrarlamaz.
 
@@ -94,7 +94,7 @@ age -d -i ~/.config/env-vault/identity.txt .env.age |
 - Değerler bellekte silinmez. Takas alanına veya çekirdek dökümüne düşebilir.
 - Komutun ortamını aynı kullanıcının diğer süreçleri ve root okuyabilir. Komut da değişkenleri kendi alt süreçlerine aktarır.
 - age dosyayı kimin yazdığını kanıtlamaz. Açık anahtarınızı bilen ve dosyaya yazabilen biri vault'u kendi hazırladığıyla değiştirebilir. Özel anahtar dosyası parolayla korunmaz.
-- İşlem tam yazma sırasında öldürülürse klasörde `.env-vault-*.tmp` adlı şifreli bir artık dosya kalabilir, silinmesi güvenlidir.
+- İşlem tam yazma sırasında öldürülürse klasörde `.coffer-vault-*.tmp` adlı şifreli bir artık dosya kalabilir, silinmesi güvenlidir.
 - Açık metin en çok 1 MiB olabilir. İstemden tek satır girilebilir, çok satırlı değer stdin'den verilir ve sondaki tek satır sonu atılır.
 
 ## Geliştirme

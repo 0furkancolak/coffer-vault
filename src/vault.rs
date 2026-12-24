@@ -17,7 +17,7 @@ pub const MAX_PLAINTEXT_BYTES: u64 = 1024 * 1024;
 /// Leaves room for the age header, which grows with every recipient.
 pub const MAX_VAULT_BYTES: u64 = 4 * MAX_PLAINTEXT_BYTES;
 
-const RECIPIENTS_PREFIX: &str = "# env-vault recipients: ";
+const RECIPIENTS_PREFIX: &str = "# coffer-vault recipients: ";
 
 pub struct Vault {
     pub recipients: Vec<Recipient>,
@@ -41,8 +41,8 @@ impl Vault {
     pub fn open(ciphertext: &[u8], identity: &Identity) -> Result<Self> {
         let payload = age::decrypt(identity, ciphertext).context("cannot decrypt vault")?;
         let payload = String::from_utf8(payload).ok().context("vault content is not text")?;
-        let (recipients, text) =
-            split_payload(&payload).context("vault has no recipient list, it was not made by env-vault")?;
+        let (recipients, text) = split_payload(&payload)
+            .context("vault has no recipient list, it was not made by coffer-vault")?;
         Ok(Self {
             recipients: identity::parse_recipients(&recipients)?,
             document: Document::parse(text.to_owned()).context("vault content is not a valid .env file")?,

@@ -51,7 +51,7 @@ pub fn write_atomically(path: &Path, contents: &[u8], existing: Existing) -> Res
 
 fn write_temporary(directory: &Path, contents: &[u8]) -> Result<NamedTempFile> {
     let mut temporary =
-        tempfile::Builder::new().prefix(".env-vault-").suffix(".tmp").tempfile_in(directory)?;
+        tempfile::Builder::new().prefix(".coffer-vault-").suffix(".tmp").tempfile_in(directory)?;
     temporary.write_all(contents)?;
     temporary.as_file().sync_all()?;
     Ok(temporary)

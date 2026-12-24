@@ -7,7 +7,7 @@ use std::process::{Command, Output, Stdio};
 
 use tempfile::TempDir;
 
-const BINARY: &str = env!("CARGO_BIN_EXE_env-vault");
+const BINARY: &str = env!("CARGO_BIN_EXE_coffer-vault");
 const SECRET: &str = "s3cret-value";
 const SIGTERM: i32 = 15;
 /// How a shell reports SIGXFSZ (25).
@@ -55,7 +55,7 @@ impl Project {
     fn prepare(&self, program: &str) -> Command {
         let mut command = Command::new(program);
         command.current_dir(self.directory.path());
-        command.env("ENV_VAULT_IDENTITY", self.path("identity.txt"));
+        command.env("COFFER_VAULT_IDENTITY", self.path("identity.txt"));
         command
     }
 
@@ -63,7 +63,7 @@ impl Project {
         self.prepare(BINARY).args(arguments).stdin(Stdio::null()).output().unwrap()
     }
 
-    /// Runs a shell script in which `$0` is env-vault.
+    /// Runs a shell script in which `$0` is coffer-vault.
     fn shell(&self, script: &str) -> Output {
         self.prepare("sh").args(["-c", script, BINARY]).output().unwrap()
     }

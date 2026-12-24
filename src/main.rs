@@ -16,7 +16,7 @@ fn main() -> ExitCode {
     match commands::execute(arguments) {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
-            eprintln!("env-vault: {error:#}");
+            eprintln!("coffer-vault: {error:#}");
             commands::exit_code_for(&error)
         }
     }
