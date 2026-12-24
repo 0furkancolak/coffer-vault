@@ -358,3 +358,11 @@ fn usage_errors_name_the_option_but_not_the_typed_text() {
         assert_failure_mentions(&project.run(arguments), "coffer-vault: ");
     }
 }
+
+#[test]
+fn public_key_prints_what_init_printed() {
+    let project = Project::new();
+    let output = project.run(&["public-key"]);
+    assert_success(&output);
+    assert_eq!(stdout(&output).trim_end(), public_key(&project));
+}

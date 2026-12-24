@@ -4,6 +4,7 @@ mod dotenv;
 mod identity;
 mod launch;
 mod messages;
+mod prompt;
 mod source;
 mod storage;
 mod vault;

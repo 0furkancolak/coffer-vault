@@ -4,4 +4,6 @@ mod compatibility;
 mod editing;
 mod interruption;
 mod merging;
+mod passphrase;
 mod project;
+mod terminal;

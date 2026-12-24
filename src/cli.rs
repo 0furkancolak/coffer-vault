@@ -31,7 +31,15 @@ pub struct Arguments {
 #[derive(Subcommand)]
 pub enum Command {
     /// Create a private key file and print its public key
-    Init,
+    Init {
+        /// Protect the private key file with a passphrase, asked on the terminal
+        #[arg(long)]
+        passphrase: bool,
+    },
+    /// Set or change the passphrase of an existing private key file
+    Protect,
+    /// Print the public key that belongs to the private key file
+    PublicKey,
     /// Encrypt a .env file, then delete the plaintext original
     Encrypt(EncryptArguments),
     /// Add new and changed variables of a .env file to the vault, then delete the file

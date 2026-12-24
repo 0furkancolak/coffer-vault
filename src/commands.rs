@@ -19,7 +19,7 @@ use anyhow::{Context, Result};
 
 use crate::cli::{Arguments, Command};
 use crate::dotenv::{Document, Entry};
-use crate::identity;
+use crate::identity::{self, Protection};
 use crate::launch::{self, LaunchError};
 use crate::storage;
 use crate::vault::{MAX_VAULT_BYTES, Vault};
@@ -31,7 +31,12 @@ pub fn execute(arguments: Arguments) -> Result<ExitCode> {
         identity: OnceCell::new(),
     };
     match arguments.command {
-        Command::Init => keys::init(&session),
+        Command::Init { passphrase } => {
+            let protection = if passphrase { Protection::Passphrase } else { Protection::None };
+            keys::init(&session, protection)
+        }
+        Command::Protect => keys::protect(&session),
+        Command::PublicKey => keys::public_key(&session),
         Command::Encrypt(options) => encrypt::encrypt(&session, &options),
         Command::Merge(options) => merge::merge(&session, &options),
         Command::Set { name, empty } => edit::set(&session, &name, empty),

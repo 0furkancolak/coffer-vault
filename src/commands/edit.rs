@@ -7,6 +7,7 @@ use anyhow::{Context, Result, ensure};
 use super::Session;
 use crate::dotenv::{self, Document, Entry};
 use crate::messages::tell;
+use crate::prompt;
 use crate::storage::{self, Existing, LOCK_TIMEOUT};
 use crate::vault::{MAX_PLAINTEXT_BYTES, Vault};
 
@@ -57,11 +58,7 @@ fn edit(session: &Session, change: impl FnOnce(&Document) -> Result<Document>) -
 
 /// Empty input is an error, because a failed command in a pipe looks exactly like it.
 fn read_value(name: &str) -> Result<String> {
-    let value = if io::stdin().is_terminal() {
-        rpassword::prompt_password(format!("Value for {name}: ")).context("cannot read value")?
-    } else {
-        read_piped_value()?
-    };
+    let value = if io::stdin().is_terminal() { prompt::value(name)? } else { read_piped_value()? };
     ensure!(!value.is_empty(), "no value was given; use --empty to store an empty value");
     Ok(value)
 }

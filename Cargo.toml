@@ -13,3 +13,10 @@ clap = { version = "4.6.10", features = ["derive", "env"] }
 libc = "0.2.192"
 rpassword = "8.0.0"
 tempfile = "3.27.0"
+
+# Without optimisation one passphrase check takes many seconds in the tests.
+[profile.dev.package.scrypt]
+opt-level = 3
+
+[profile.dev.package.salsa20]
+opt-level = 3
