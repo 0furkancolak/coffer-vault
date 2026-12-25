@@ -1,0 +1,29 @@
+# Read by packaging/licenses.py.
+
+# Copyright holders of crates that come without a licence file. The first entry that fits counts.
+# "source" says where the name was found.
+
+[[holder]]
+crates = ["age *", "age-core *"]
+notice = "Copyright (c) 2019 Jack Grigg"
+source = "https://github.com/str4d/rage LICENSE-MIT"
+
+[[holder]]
+crates = ["cookie-factory *"]
+notice = "Copyright (c) 2017-2023 Geoffroy Couprie"
+source = "https://github.com/rust-bakery/cookie-factory LICENSES/MIT.txt"
+
+[[holder]]
+crates = ["fluent-langneg *"]
+notice = "Copyright Mozilla Foundation"
+source = "https://github.com/projectfluent/fluent-langneg-rs LICENSE-MIT"
+
+[[holder]]
+crates = ["intl_pluralrules *"]
+notice = "Copyright holder not stated. Authors named in Cargo.toml: Kekoa Riggin, Zibi Braniecki"
+source = "https://github.com/zbraniecki/pluralrules has no licence file"
+
+[[holder]]
+crates = ["io_tee *"]
+notice = "Copyright holder not stated. The source is published by TheOnlyMrCat on GitHub"
+source = "https://github.com/TheOnlyMrCat/io_tee has no licence file"
