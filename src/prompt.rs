@@ -6,7 +6,7 @@ use std::io;
 use age::secrecy::{ExposeSecret, SecretString};
 use anyhow::{Context, Result, ensure};
 
-use crate::terminal::{Leftover, SilentTerminal};
+use crate::terminal::{DelayedInterrupt, Leftover, SilentTerminal};
 
 const TERMINAL: &str = "/dev/tty";
 
@@ -43,6 +43,8 @@ fn ask(prompt: &str) -> Result<SecretString> {
 /// The prompt ends at the first line break. The other lines of a pasted text would then be run
 /// by the shell as commands, so they are thrown away here and only reported.
 fn read_line(prompt: &str) -> io::Result<(String, Leftover)> {
+    // Dropped after the terminal, so an interrupt takes effect once the echo is back.
+    let _interrupt = DelayedInterrupt::start()?;
     let mut terminal = SilentTerminal::open()?;
     let line = rpassword::prompt_password(prompt);
     let leftover = terminal.discard_input()?;

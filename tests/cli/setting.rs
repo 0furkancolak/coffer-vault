@@ -67,6 +67,20 @@ fn pasting_several_lines_at_the_prompt_stores_nothing_and_leaves_nothing_behind(
 }
 
 #[test]
+fn ctrl_c_at_the_prompt_stores_nothing_and_restores_the_terminal() {
+    let project = Project::with_vault();
+    let before = project.vault_bytes();
+    let mut command = project.prepare("sh");
+    let script = r#"before=$(stty -g); "$0" set TOKEN; echo "status=$?"; [ "$(stty -g)" = "$before" ] && echo restored"#;
+    command.args(["-c", script, BINARY]);
+    let session = press_keys(command, &[("Value for TOKEN: ", "typed\x03")]);
+    assert!(session.screen.contains(&format!("status={KILLED_BY_INTERRUPT}")), "{}", session.screen);
+    assert!(session.screen.contains("restored"), "{}", session.screen);
+    assert!(!session.screen.contains("typed"), "{}", session.screen);
+    assert_eq!(project.vault_bytes(), before);
+}
+
+#[test]
 fn a_final_line_break_in_pasted_text_is_accepted() {
     let project = Project::with_vault();
     let mut command = project.prepare(BINARY);

@@ -57,6 +57,37 @@ impl Drop for SilentTerminal {
     }
 }
 
+/// Holds back SIGINT until it is dropped. A prompt answers Ctrl+C by ending the process with that
+/// signal, and `SilentTerminal` would then have no chance to restore the terminal.
+pub struct DelayedInterrupt {
+    original: libc::sigset_t,
+}
+
+impl DelayedInterrupt {
+    pub fn start() -> io::Result<Self> {
+        let mut interrupt = MaybeUninit::uninit();
+        let mut original = MaybeUninit::uninit();
+        // SAFETY: sigemptyset fills in the first set, pthread_sigmask the second if it returns zero.
+        unsafe {
+            libc::sigemptyset(interrupt.as_mut_ptr());
+            libc::sigaddset(interrupt.as_mut_ptr(), libc::SIGINT);
+            match libc::pthread_sigmask(libc::SIG_BLOCK, interrupt.as_ptr(), original.as_mut_ptr()) {
+                0 => Ok(Self { original: original.assume_init() }),
+                error => Err(io::Error::from_raw_os_error(error)),
+            }
+        }
+    }
+}
+
+impl Drop for DelayedInterrupt {
+    fn drop(&mut self) {
+        // SAFETY: the set was filled in by `start`. A signal that arrived meanwhile takes effect here.
+        unsafe {
+            libc::pthread_sigmask(libc::SIG_SETMASK, &raw const self.original, std::ptr::null_mut());
+        }
+    }
+}
+
 fn settings_of(terminal: &File) -> io::Result<libc::termios> {
     let mut settings = MaybeUninit::uninit();
     // SAFETY: the pointer is valid for writes, and the settings are used only if they were filled in.

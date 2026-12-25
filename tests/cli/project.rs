@@ -9,6 +9,8 @@ pub const BINARY: &str = env!("CARGO_BIN_EXE_coffer-vault");
 pub const SECRET: &str = "s3cret-value";
 /// How a shell reports SIGXFSZ (25).
 pub const KILLED_BY_SIZE_LIMIT: i32 = 128 + 25;
+/// How a shell reports SIGINT (2).
+pub const KILLED_BY_INTERRUPT: i32 = 128 + 2;
 
 /// A project directory with its own private key.
 pub struct Project {
