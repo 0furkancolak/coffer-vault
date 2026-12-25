@@ -51,6 +51,51 @@ fn a_typed_value_is_never_drawn() {
     }
 }
 
+/// Terminals usually send the line breaks of pasted text as carriage returns.
+#[test]
+fn pasted_line_breaks_are_stored_as_line_feeds() {
+    for (pasted, expected) in
+        [("a\rb\rc", "a\nb\nc"), ("a\r\nb\r\n\r\nc", "a\nb\n\nc"), ("a\nb", "a\nb"), ("a\rb\r", "a\nb")]
+    {
+        let mut browser = browser();
+        type_text(&mut browser, "s");
+        browser.paste(pasted);
+        assert!(
+            matches!(press(&mut browser, KeyCode::Enter), Some(Request::Set { value, .. }) if value == expected),
+            "{pasted:?}"
+        );
+    }
+}
+
+#[test]
+fn a_pasted_line_break_alone_is_no_value() {
+    let mut browser = browser();
+    type_text(&mut browser, "s");
+    browser.paste("\r");
+    assert!(press(&mut browser, KeyCode::Enter).is_none());
+    assert!(!browser.message.is_empty());
+}
+
+#[test]
+fn names_and_the_filter_stay_on_one_line() {
+    let mut browser = browser();
+    type_text(&mut browser, "/");
+    browser.paste("port\r");
+    assert_eq!(visible_names(&browser), ["PORT"]);
+    press(&mut browser, KeyCode::Esc);
+
+    type_text(&mut browser, "r");
+    browser.paste("NEW\r\n");
+    assert!(
+        matches!(press(&mut browser, KeyCode::Enter), Some(Request::Rename { new_name, .. }) if new_name == "NEW")
+    );
+
+    type_text(&mut browser, "n");
+    browser.paste("ONE\rTWO");
+    assert!(press(&mut browser, KeyCode::Enter).is_none());
+    assert_eq!(browser.message, "That is not a valid variable name", "two lines are not joined to one name");
+}
+
 #[test]
 fn letters_are_commands_only_in_the_list() {
     let mut browser = browser();

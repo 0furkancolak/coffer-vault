@@ -19,7 +19,7 @@ fn browse(project: &Project, steps: &[(&str, &str)]) -> Session {
 #[test]
 fn variables_can_be_changed_without_showing_values() {
     let project = Project::with_vault();
-    let pasted = format!("{PASTE_START}pasted\nlines{PASTE_END}\r");
+    let pasted = format!("{PASTE_START}pasted\rlines{PASTE_END}\r");
     let session = browse(
         &project,
         &[("TOKEN", "s"), ("Value for TOKEN", &pasted), ("Updated TOKEN", "/PO\rr"), ("PORT:", "HTTP\rq")],

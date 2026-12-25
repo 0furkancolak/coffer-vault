@@ -55,9 +55,13 @@ impl Browser {
         self.variables.iter().filter(matches).collect()
     }
 
+    /// Names stay on one line: a line break inside them becomes a space, which no name may have.
     pub fn paste(&mut self, text: &str) {
+        let text = with_line_feeds(text);
+        let is_value = matches!(self.mode, Mode::Value { .. });
+        let text = if is_value { text } else { text.trim_end_matches('\n').replace('\n', " ") };
         if let Some(typed) = self.typed_text() {
-            typed.push_str(text);
+            typed.push_str(&text);
         }
         self.keep_selection_in_range();
     }
@@ -126,13 +130,19 @@ impl Browser {
             Mode::NameForRename { old_name, typed } if self.is_usable_new_name(&typed) => {
                 Some(Request::Rename { old_name, new_name: typed })
             }
-            Mode::Value { typed, .. } if typed.is_empty() => {
-                self.message = "No value was typed, nothing changed".into();
-                None
-            }
-            Mode::Value { name, typed } => Some(Request::Set { name, value: typed }),
+            Mode::Value { name, typed } => self.submit_value(name, &typed),
             _ => None,
         }
+    }
+
+    /// One final line break is dropped, as `set` does for a file or a pipe.
+    fn submit_value(&mut self, name: String, typed: &str) -> Option<Request> {
+        let value = typed.strip_suffix('\n').unwrap_or(typed);
+        if value.is_empty() {
+            self.message = "No value was typed, nothing changed".into();
+            return None;
+        }
+        Some(Request::Set { name, value: value.into() })
     }
 
     fn is_usable_new_name(&mut self, name: &str) -> bool {
@@ -166,4 +176,9 @@ impl Browser {
     fn keep_selection_in_range(&mut self) {
         self.selected = self.selected.min(self.visible().len().saturating_sub(1));
     }
+}
+
+/// Terminals usually send the line breaks of pasted text as carriage returns.
+fn with_line_feeds(text: &str) -> String {
+    text.replace("\r\n", "\n").replace('\r', "\n")
 }

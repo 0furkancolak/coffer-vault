@@ -1,6 +1,7 @@
 //! The encrypted file. Its plaintext is a normal `.env` file whose first line is a comment with
-//! the recipients, and whose second line may be a comment with change times. age does not reveal recipients, and an edit has to encrypt to all of them
-//! again. Keeping the list inside the encrypted part hides it from people without a key.
+//! the recipients, and whose second line may be a comment with change times. age does not reveal
+//! recipients, and an edit has to encrypt to all of them again. Keeping the list inside the
+//! encrypted part hides it from people without a key.
 
 mod change_times;
 #[cfg(test)]
