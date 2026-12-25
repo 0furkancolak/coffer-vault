@@ -1,4 +1,8 @@
+<p align="center"><img src="assets/logo/logo.svg" width="160" alt="coffer-vault logosu"></p>
+
 # coffer-vault
+
+[English](README.en.md)
 
 `.env` dosyasını [age](https://age-encryption.org) ile şifreli saklayan küçük bir komut satırı aracı. Değişkenler diske açık yazılmadan tek bir komuta verilir. direnv ile age'in birlikte yaptığı işin sade hâlidir.
 
@@ -8,13 +12,28 @@
 - Değişkenlerin tamamını veya seçilenleri yalnızca çalıştırılan komuta verir.
 - Özel anahtar dosyasını istenirse parolayla korur.
 
-## Çalıştırma
+## Kurulum
 
-Rust 1.89 veya daha yenisi gerekir. `cargo install --locked --path .` ile kurulabilir.
+**Paketten.** [Sürümler](https://github.com/0furkancolak/coffer-vault/releases) sayfasında Apple Silicon Mac ve x86_64 Linux (glibc 2.35 veya yenisi) için paket bulunur. Paketi açıp içindeki programı `PATH` üzerindeki bir klasöre koyabilirsiniz:
+
+```sh
+tar xzf coffer-vault-0.1.0-x86_64-unknown-linux-gnu.tar.gz    # Mac'te: unzip coffer-vault-0.1.0-aarch64-apple-darwin.zip
+sudo install coffer-vault-0.1.0-*/coffer-vault /usr/local/bin/
+```
+
+Paketin bozulmadığı, aynı sayfadaki `SHA256SUMS` dosyasıyla denetlenebilir. macOS, Apple imzası olmayan bir paketi ilk açılışta engeller. Pakete güveniyorsanız bu engel `xattr -d com.apple.quarantine /usr/local/bin/coffer-vault` ile kaldırılabilir (denenmedi).
+
+**Kaynaktan.** Rust 1.89 veya daha yenisi gerekir. Intel Mac ve diğer Linux mimarileri için bu yol kullanılabilir:
+
+```sh
+cargo install --locked --git https://github.com/0furkancolak/coffer-vault
+```
+
+## Çalıştırma
 
 ```console
 $ coffer-vault init
-Private key written to /home/ali/.config/coffer-vault/identity.txt. Public key:
+Private key written to /home/user/.config/coffer-vault/identity.txt. Public key:
 age1pq1dujyzr54ynu23wawq4fu94gct054xgdux...
 
 $ cat .env
@@ -172,7 +191,7 @@ Yeni listede eksik kalan biri varsa komut hata verir. Birini bilerek çıkarmak 
 
 **Şifreleme.** Tamamı `age` crate'indedir, bu projede kriptografik kod yoktur. `init`, age'in hibrit (kuantum sonrası) `age1pq` anahtarlarını oluşturur. Elinizdeki klasik `age1...` (X25519) anahtarları da kullanılabilir. Vault sıradan bir age dosyasıdır ve `age -d` ile açılabilir (age 1.3.2 ile denendi). age, bir dosyanın kimlere şifrelendiğini göstermez. `set` herkese yeniden şifreleyebilsin diye alıcı listesi şifreli metnin ilk satırında yorum olarak durur.
 
-**Değişiklik zamanı.** Değişkenlerin son değişiklik zamanı ikinci satırda, yine şifreli metnin içinde durur. `list --json` bunu `changed_at` alanında Unix saniyesi olarak verir, bilinmiyorsa `null` yazar. Eski sürümlerle yazılmış vault'lar açılır, zamanları ilk değişikliğe kadar `null` kalır. Adı değişen değişken de değişmiş sayılır.
+**Değişiklik zamanı.** Değişkenlerin son değişiklik zamanı ikinci satırda, yine şifreli metnin içinde durur. `list --json` bunu `changed_at` alanında Unix saniyesi olarak verir, bilinmiyorsa `null` yazar. Yayından önceki sürümlerle yazılmış vault'lar açılır, zamanları ilk değişikliğe kadar `null` kalır. Adı değişen değişken de değişmiş sayılır.
 
 **Rastgele değer.** `generate` işletim sisteminin rastgele sayı üretecini kullanır ve her karakteri eşit olasılıkla seçer.
 
@@ -201,10 +220,10 @@ Yeni listede eksik kalan biri varsa komut hata verir. Birini bilerek çıkarmak 
 - Klasik `age1...` anahtarı kullanılabilir ama oluşturulmaz, bunun için `age-keygen` gerekir. age izin vermediği için klasik ve `age1pq` anahtarları aynı vault'ta birlikte bulunamaz. SSH ve eklenti anahtarları kullanılamaz.
 - Değerleri `$EDITOR` ile topluca düzenleme yoktur, çünkü bunun için diske açık metin yazmak gerekir.
 - `git diff` yalnızca adları gösterir, değeri değişen değişken fark olarak görünmez. Anahtar parolalıysa git her sürüm için parolayı yeniden sorar. Vault açılamıyorsa bunu söyleyen tek satır görünür.
-- Gizli `set` istemi tek satır alır. Çok satırlı metin yapıştırılırsa hiçbir şey saklanmaz, kalan satırlar kabuğa düşmeden atılır ve hata verilir. Yapıştırmanın bittiği 0,1 saniyelik sessizlikten anlaşılır. Çok yavaş bir bağlantıda daha geç gelen satırlar yine kabuğa düşebilir. Çok satırlı değer için `--from-file` veya boru kullanılabilir.
+- Gizli `set` istemi ve parola istemleri tek satır alır. Çok satırlı metin yapıştırılırsa hiçbir şey saklanmaz, kalan satırlar kabuğa düşmeden atılır ve hata verilir. Yapıştırmanın bittiği 0,1 saniyelik sessizlikten anlaşılır. Çok yavaş bir bağlantıda daha geç gelen satırlar yine kabuğa düşebilir. Çok satırlı değer için `--from-file` veya boru kullanılabilir.
 - `browse` içinde Enter değeri bitirir, çok satırlı değer yalnızca yapıştırılarak girilebilir. Satır sonları `\n` olarak saklanır, sondaki tek satır sonu atılır. Bu, terminalin yapıştırmayı ayrıca bildirmesine (bracketed paste) bağlıdır. Bildirmeyen terminalde ilk satır sonu Enter sayılır. Program `kill` ile öldürülürse terminal bozuk kalabilir, `reset` düzeltir.
 - `doctor` git geçmişinde açık `.env` bulursa haber verir ama geçmişi temizlemez. Sızmış değerlerin değiştirilmesi gerekir.
-- Değişkeni eski bir sürüm değiştirirse değişiklik zamanı güncellenmez.
+- Değişken yayından önceki bir sürümle değiştirilirse değişiklik zamanı güncellenmez.
 - `$DEGISKEN` genişletilmez, olduğu gibi kalır.
 - direnv gibi klasöre girince otomatik yükleme yoktur.
 - `.env` dosyasını silmek diskteki blokların üzerine yazmaz. Yedeklerde, dosya sistemi anlık görüntülerinde veya git geçmişinde eski kopyalar kalabilir.
@@ -226,3 +245,9 @@ cargo fmt --check
 cargo clippy --locked --all-targets -- -D warnings
 cargo test --locked
 ```
+
+Yayın adımları [docs/YAYIN.md](docs/YAYIN.md), değişiklikler [CHANGELOG.md](CHANGELOG.md), güvenlik bildirimi [SECURITY.md](SECURITY.md) dosyasındadır.
+
+## Lisans
+
+[MIT](LICENSE). Kullanılan kütüphanelerin lisansları [THIRD_PARTY_LICENSES.txt](THIRD_PARTY_LICENSES.txt) dosyasındadır.
