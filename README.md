@@ -18,6 +18,7 @@
 
 ```sh
 tar xzf coffer-vault-0.1.0-x86_64-unknown-linux-gnu.tar.gz    # Mac'te: unzip coffer-vault-0.1.0-aarch64-apple-darwin.zip
+sudo mkdir -p /usr/local/bin    # yeni bir Mac'te bu klasör olmayabilir
 sudo install coffer-vault-0.1.0-*/coffer-vault /usr/local/bin/
 ```
 
@@ -138,7 +139,7 @@ git config diff.coffer-vault.textconv "coffer-vault textconv"
 
 ```sh
 coffer-vault completions zsh > ~/.zfunc/_coffer-vault   # ~/.zfunc, fpath içinde olmalıdır
-source <(coffer-vault completions bash)
+eval "$(coffer-vault completions bash)"                 # macOS'taki bash 3.2 ile de çalışır
 ```
 
 ### Başka bir `.env` dosyasından almak
@@ -189,7 +190,7 @@ Yeni listede eksik kalan biri varsa komut hata verir. Birini bilerek çıkarmak 
 
 ## Nasıl çalışır
 
-**Şifreleme.** Tamamı `age` crate'indedir, bu projede kriptografik kod yoktur. `init`, age'in hibrit (kuantum sonrası) `age1pq` anahtarlarını oluşturur. Elinizdeki klasik `age1...` (X25519) anahtarları da kullanılabilir. Vault sıradan bir age dosyasıdır ve `age -d` ile açılabilir (age 1.3.2 ile denendi). age, bir dosyanın kimlere şifrelendiğini göstermez. `set` herkese yeniden şifreleyebilsin diye alıcı listesi şifreli metnin ilk satırında yorum olarak durur.
+**Şifreleme.** Tamamı `age` crate'indedir, bu projede kriptografik kod yoktur. `init`, age'in hibrit (kuantum sonrası) `age1pq` anahtarlarını oluşturur. Elinizdeki klasik `age1...` (X25519) anahtarları da kullanılabilir. Vault sıradan bir age dosyasıdır ve `age -d` ile açılabilir (Linux'ta age 1.3.2, macOS'ta age 1.3.1 ile denendi). age, bir dosyanın kimlere şifrelendiğini göstermez. `set` herkese yeniden şifreleyebilsin diye alıcı listesi şifreli metnin ilk satırında yorum olarak durur.
 
 **Değişiklik zamanı.** Değişkenlerin son değişiklik zamanı ikinci satırda, yine şifreli metnin içinde durur. `list --json` bunu `changed_at` alanında Unix saniyesi olarak verir, bilinmiyorsa `null` yazar. Yayından önceki sürümlerle yazılmış vault'lar açılır, zamanları ilk değişikliğe kadar `null` kalır. Adı değişen değişken de değişmiş sayılır.
 
@@ -216,12 +217,13 @@ Yeni listede eksik kalan biri varsa komut hata verir. Birini bilerek çıkarmak 
 
 ## Sınırlar
 
-- **macOS'ta çalıştırılması denenmedi.** Linux'ta geliştirildi ve test edildi. `aarch64-apple-darwin` hedefi için yalnızca `cargo clippy` geçti. macOS'a özgü kod yoktur. Windows desteklenmez.
+- Linux'ta geliştirildi. macOS 27.3, Apple M4 üzerinde testler ve buradaki komutların çoğu çalıştırıldı, gizli istemler ve `browse` sözde terminalde (pseudo terminal) denendi. macOS'ta denenmeyenler: hazır paketten kurulum, çekirdek dökümü, elektrik kesilirken yazma. macOS'a özgü kod yoktur, Keychain kullanılmaz. Windows desteklenmez.
+- macOS'ta exFAT biçimli diskte `init` ve `encrypt` yeni dosya oluşturamaz, "Operation not supported" hatası verir ve `.env` yerinde kalır. Var olan vault orada düzenlenebilir. exFAT dosya izinlerini de tutmaz, bu yüzden APFS önerilir.
 - Klasik `age1...` anahtarı kullanılabilir ama oluşturulmaz, bunun için `age-keygen` gerekir. age izin vermediği için klasik ve `age1pq` anahtarları aynı vault'ta birlikte bulunamaz. SSH ve eklenti anahtarları kullanılamaz.
 - Değerleri `$EDITOR` ile topluca düzenleme yoktur, çünkü bunun için diske açık metin yazmak gerekir.
 - `git diff` yalnızca adları gösterir, değeri değişen değişken fark olarak görünmez. Anahtar parolalıysa git her sürüm için parolayı yeniden sorar. Vault açılamıyorsa bunu söyleyen tek satır görünür.
 - Gizli `set` istemi ve parola istemleri tek satır alır. Çok satırlı metin yapıştırılırsa hiçbir şey saklanmaz, kalan satırlar kabuğa düşmeden atılır ve hata verilir. Yapıştırmanın bittiği 0,1 saniyelik sessizlikten anlaşılır. Çok yavaş bir bağlantıda daha geç gelen satırlar yine kabuğa düşebilir. Çok satırlı değer için `--from-file` veya boru kullanılabilir.
-- `browse` içinde Enter değeri bitirir, çok satırlı değer yalnızca yapıştırılarak girilebilir. Satır sonları `\n` olarak saklanır, sondaki tek satır sonu atılır. Bu, terminalin yapıştırmayı ayrıca bildirmesine (bracketed paste) bağlıdır. Bildirmeyen terminalde ilk satır sonu Enter sayılır. Program `kill` ile öldürülürse terminal bozuk kalabilir, `reset` düzeltir.
+- `browse` içinde Enter değeri bitirir, çok satırlı değer yalnızca yapıştırılarak girilebilir. Satır sonları `\n` olarak saklanır, sondaki tek satır sonu atılır. Bu, terminalin yapıştırmayı ayrıca bildirmesine (bracketed paste) bağlıdır. Bildirmeyen terminalde ilk satır sonu Enter sayılır. Program `browse` içinde veya gizli bir istemde `kill` ile öldürülürse terminal bozuk kalabilir, `reset` düzeltir. Ctrl+C terminali bozmaz.
 - `doctor` git geçmişinde açık `.env` bulursa haber verir ama geçmişi temizlemez. Sızmış değerlerin değiştirilmesi gerekir.
 - Değişken yayından önceki bir sürümle değiştirilirse değişiklik zamanı güncellenmez.
 - `$DEGISKEN` genişletilmez, olduğu gibi kalır.

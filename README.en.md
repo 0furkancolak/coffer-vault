@@ -16,6 +16,7 @@ Packages for Apple Silicon Macs and x86_64 Linux (glibc 2.35 or newer) are on th
 
 ```sh
 tar xzf coffer-vault-0.1.0-x86_64-unknown-linux-gnu.tar.gz    # on a Mac: unzip coffer-vault-0.1.0-aarch64-apple-darwin.zip
+sudo mkdir -p /usr/local/bin    # may be missing on a new Mac
 sudo install coffer-vault-0.1.0-*/coffer-vault /usr/local/bin/
 ```
 
@@ -48,7 +49,8 @@ coffer-vault doctor                      # look for common mistakes
 
 ## Limits
 
-- It was developed and tested on Linux. Running it on macOS has not been tried yet. Windows is not supported.
+- It was developed on Linux. On macOS 27.3, Apple M4, the tests and most commands were run, the hidden prompts and `browse` on a pseudo terminal. Not tried on macOS: installing a ready package, core dumps, and a power failure during a write. Windows is not supported.
+- On macOS, `init` and `encrypt` cannot create a new file on an exFAT disk. They fail and leave `.env` in place. Existing vaults can be edited there.
 - Deleting a file does not erase its disk blocks, backups or git history.
 - Removed recipients can still open old copies of a vault, so change the secrets as well.
 - The private key is stored in plaintext unless you set a passphrase. Values are not wiped from memory.
