@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <clipPath id="chest">
+    <path d="M96 812V380C96 252 200 148 328 148H696C824 148 928 252 928 380V812C928 848 900 876 864 876H160C124 876 96 848 96 812Z"/>
+  </clipPath>
+  <!-- The gaps are cut out, so the background shows through them on any colour. -->
+  <mask id="gaps">
+    <rect width="1024" height="1024" fill="#fff"/>
+    <rect y="428" width="1024" height="48" fill="#000"/>
+    <rect x="336" y="324" width="352" height="408" rx="104" fill="#000"/>
+  </mask>
+  <g mask="url(#gaps)">
+    <g clip-path="url(#chest)">
+      <rect width="1024" height="1024" fill="#14a38b"/>
+      <path d="M196 0H276V1024H196ZM748 0H828V1024H748Z" fill="#0b7566"/>
+    </g>
+  </g>
+  <rect x="384" y="372" width="256" height="312" rx="64" fill="#f4b740"/>
+  <path d="M512 428A60 60 0 0 1 546 537L568 628H456L478 537A60 60 0 0 1 512 428Z" fill="#12302f"/>
+</svg>

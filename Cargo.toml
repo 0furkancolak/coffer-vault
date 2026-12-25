@@ -1,0 +1,30 @@
+[package]
+name = "coffer-vault"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.89"
+description = "Keeps .env files encrypted with age and hands them to a single process"
+license = "MIT"
+repository = "https://github.com/0furkancolak/coffer-vault"
+readme = "README.md"
+keywords = ["age", "cli", "dotenv", "encryption", "secrets"]
+categories = ["command-line-utilities", "cryptography"]
+publish = false
+
+[dependencies]
+age = { version = "0.13.0", default-features = false, features = ["cli-common", "legacy"] }
+anyhow = "1.0.105"
+clap = { version = "4.6.10", features = ["derive", "env"] }
+clap_complete = "4.6.12"
+getrandom = "0.4.4"
+libc = "0.2.192"
+ratatui = { version = "0.30.2", default-features = false, features = ["crossterm"] }
+rpassword = "8.0.0"
+tempfile = "3.27.0"
+
+# Without optimisation one passphrase check takes many seconds in the tests.
+[profile.dev.package.scrypt]
+opt-level = 3
+
+[profile.dev.package.salsa20]
+opt-level = 3
