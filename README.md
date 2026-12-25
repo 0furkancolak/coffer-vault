@@ -48,15 +48,79 @@ $ coffer-vault run -- sh -c 'echo $PORT'
 | `public-key` | Açık anahtarı yazdırır. |
 | `encrypt [KAYNAK]` | Kaynağı (varsayılan `.env`) şifreler. Var olan vault yalnızca `--force` ile değişir. |
 | `rekey -r ANAHTAR` | Var olan vault'u yeni alıcı listesine şifreler. |
+| `recipients` | Vault'u açabilen açık anahtarları yazdırır. |
+| `add-recipient ANAHTAR` | Vault'u açabilenlere anahtar ekler. |
+| `remove-recipient ANAHTAR` | Anahtarı çıkarır. Kendi anahtarınız çıkarılamaz. |
 | `set AD` | Değişkeni değiştirir, yoksa sona ekler. Değer gizli istemden veya stdin'den okunur. Boş girdi reddedilir, bilerek boş değer için `--empty` kullanılır. |
+| `set AD --also AD2` | Birden çok değişkeni terminalde sırayla sorar, hepsini tek yazmada kaydeder. |
+| `set AD --from-file YOL` | Değeri dosyadan okur. Dosyayı silmez, açık metin olarak kaldığını hatırlatır. |
+| `generate AD` | Rastgele değer üretip saklar, göstermez. `--length` 8 ile 1024 arasıdır (varsayılan 32). `--alphabet` için `alphanumeric` (varsayılan), `hex`, `url-safe` veya `symbols` seçilebilir. Var olan ad yalnızca `--replace` ile değişir. |
 | `unset AD` | Değişkeni ve aynı satırdaki yorumu siler. |
 | `rename ESKI YENI` | Adı değiştirir. Değer, sıra ve yorumlar aynı kalır. Yeni ad zaten varsa hata verir. |
 | `merge KAYNAK` | Kaynaktaki yeni ve değişen değişkenleri vault'a alır, sonra kaynağı siler. |
-| `list` | Adları dosyadaki sırayla yazdırır. |
+| `list` | Adları dosyadaki sırayla yazdırır. `--json` ile son değişiklik zamanını da verir. |
+| `browse` | Adları tam ekran listede gösterir. Aranabilir, değiştirilebilir, silinebilir. |
+| `envs` | Klasörde vault'u olan ortamları listeler. |
+| `diff DİĞER` | Vault'u başka bir vault veya `.env` dosyasıyla karşılaştırır. |
 | `check [DOSYA]` | Vault'taki adları bir dosyayla (varsayılan `.env.example`) karşılaştırır. |
-| `run -- KOMUT` | Komutu, vault'taki değişkenler ortamına eklenmiş olarak çalıştırır. `--only AD1,AD2` ile yalnızca seçilenler verilir. |
+| `run -- KOMUT` | Komutu, vault'taki değişkenler ortamına eklenmiş olarak çalıştırır. `--only AD1,AD2` ile yalnızca seçilenler verilir. `--require AD1,AD2` bunlardan biri yoksa veya boşsa komutu başlatmaz. |
+| `doctor` | Sık yapılan hataları arar. |
+| `textconv DOSYA` | `git diff` için vault'taki adları yazdırır. |
+| `completions KABUK` | Kabuk tamamlama betiği yazdırır (`bash`, `zsh`, `fish` ve diğerleri). |
 
 Vault yolu `--file` ile (varsayılan `.env.age`), özel anahtar yolu `--identity` veya `COFFER_VAULT_IDENTITY` ile seçilebilir.
+
+### Ortamlar
+
+`--env prod`, `.env.prod.age` dosyasını seçer. `encrypt` de bu durumda varsayılan olarak `.env.prod` dosyasını okur. Ortam adında harf, rakam, `-` ve `_` kullanılabilir.
+
+```console
+$ coffer-vault --env prod encrypt
+Encrypted 2 variables to .env.prod.age for 1 recipients.
+Deleted plaintext .env.prod.
+
+$ coffer-vault envs
+(default)
+prod
+
+$ coffer-vault diff prod
+different DB_URL
+same PORT
+extra DEBUG
+missing SENTRY_DSN
+```
+
+`missing` yalnızca diğer tarafta, `extra` yalnızca seçili vault'ta olan addır. Değer yazdırılmaz. Çıkış kodu aynıysa 0, farklıysa 3 olur. Düz ad ortam olarak okunur, dosya için `./ad` gibi bir yol verilebilir.
+
+Vault'lar `run` ile üst üste konabilir. Aynı ad birden çok yerde varsa en son yazılan `--overlay` geçerli olur, vault'taki değerler de kabuğunuzdakilerin önüne geçer. Örnekte önce `.env.age`, sonra `.env.prod.age` okunur:
+
+```sh
+coffer-vault run --overlay prod --require DB_URL,PORT -- ./sunucu
+```
+
+`--only` ve `--require`, bütün katmanlar birleştikten sonra uygulanır.
+
+### Tam ekran liste
+
+`coffer-vault browse` adları ve son değişiklik zamanlarını gösterir. Ok tuşları veya `j`/`k` ile gezilir, `/` arar, `s` değeri değiştirir, `n` yeni değişken ekler, `r` adı değiştirir, `d` sorduktan sonra siler, `q` çıkar. Ne değer ne de uzunluğu gösterilir.
+
+### git ile
+
+`git diff` şifreli dosyada anlamlı bir şey gösteremez. Aşağıdaki ayarla yalnızca eklenen ve silinen adlar görünür. Program bu ayarı kendisi yapmaz:
+
+```sh
+echo '*.age diff=coffer-vault' >> .gitattributes
+git config diff.coffer-vault.textconv "coffer-vault textconv"
+```
+
+`coffer-vault doctor` şunlara bakar: anahtar ve vault açılıyor mu, açık `.env` git'te izleniyor mu veya geçmişte var mı, git tarafından yok sayılıyor mu, diskte açık veya yarım kalmış dosya var mı. Sorun bulursa 3 ile çıkar, hiçbir şeyi değiştirmez.
+
+### Kabuk tamamlama
+
+```sh
+coffer-vault completions zsh > ~/.zfunc/_coffer-vault   # ~/.zfunc, fpath içinde olmalıdır
+source <(coffer-vault completions bash)
+```
 
 ### Başka bir `.env` dosyasından almak
 
@@ -96,7 +160,7 @@ coffer-vault encrypt -r "$(cat ben.pub)" -r "$(cat ayse.pub)"
 
 Anahtarı önceden oluşturduysanız açık anahtarınız `coffer-vault public-key > ben.pub` ile alınabilir.
 
-Alıcı listesi sonradan `rekey` ile değiştirilebilir. Yeni liste eskisinin yerine geçer, içerik aynı kalır:
+Var olan vault'a biri `coffer-vault add-recipient "$(cat can.pub)"` ile eklenir, `remove-recipient` ile çıkarılır. Listenin tamamı `rekey` ile de değiştirilebilir. Yeni liste eskisinin yerine geçer, içerik aynı kalır:
 
 ```sh
 coffer-vault rekey -r "$(cat ben.pub)" -r "$(cat ayse.pub)" -r "$(cat can.pub)"
@@ -106,7 +170,11 @@ Yeni listede eksik kalan biri varsa komut hata verir. Birini bilerek çıkarmak 
 
 ## Nasıl çalışır
 
-**Şifreleme.** Tamamı `age` crate'indedir, bu projede kriptografik kod yoktur. age'in hibrit (kuantum sonrası) `age1pq` anahtarları kullanılır. Vault sıradan bir age dosyasıdır ve `age -d` ile açılabilir (age 1.3.2 ile denendi). age, bir dosyanın kimlere şifrelendiğini göstermez. `set` herkese yeniden şifreleyebilsin diye alıcı listesi şifreli metnin ilk satırında yorum olarak durur.
+**Şifreleme.** Tamamı `age` crate'indedir, bu projede kriptografik kod yoktur. `init`, age'in hibrit (kuantum sonrası) `age1pq` anahtarlarını oluşturur. Elinizdeki klasik `age1...` (X25519) anahtarları da kullanılabilir. Vault sıradan bir age dosyasıdır ve `age -d` ile açılabilir (age 1.3.2 ile denendi). age, bir dosyanın kimlere şifrelendiğini göstermez. `set` herkese yeniden şifreleyebilsin diye alıcı listesi şifreli metnin ilk satırında yorum olarak durur.
+
+**Değişiklik zamanı.** Değişkenlerin son değişiklik zamanı ikinci satırda, yine şifreli metnin içinde durur. `list --json` bunu `changed_at` alanında Unix saniyesi olarak verir, bilinmiyorsa `null` yazar. Eski sürümlerle yazılmış vault'lar açılır, zamanları ilk değişikliğe kadar `null` kalır. Adı değişen değişken de değişmiş sayılır.
+
+**Rastgele değer.** `generate` işletim sisteminin rastgele sayı üretecini kullanır ve her karakteri eşit olasılıkla seçer.
 
 **Yazma.** Yeni içerik aynı klasörde geçici dosyaya yazılır, diske işlenir ve eskisinin yerine taşınır. İşlem yarıda kesilirse eski vault olduğu gibi kalır. Geçici dosyada da yalnızca şifreli metin bulunur. Yeni vault 0600 izniyle oluşur, var olan vault'un izinleri düzenlemede korunur. Eşzamanlı düzenlemeler klasör kilidiyle sıraya girer, kilit 10 saniyede alınamazsa hata verilir.
 
@@ -118,7 +186,7 @@ Yeni listede eksik kalan biri varsa komut hata verir. Birini bilerek çıkarmak 
 
 **`run`.** coffer-vault kendini komutla değiştirir (`exec`). Arada bekleyen ikinci bir süreç kalmaz, sinyaller ve çıkış kodu doğrudan komuta aittir. Komut bulunamazsa 127, çalıştırılamazsa 126 döner. Aynı adlı değişken ortamda da varsa vault'taki değer geçerli olur. `--only` yalnızca vault'tan verilenleri sınırlar, kabuğunuzda zaten tanımlı olan değişkenleri kaldırmaz. Listede vault'ta olmayan bir ad varsa komut başlatılmaz.
 
-**Değerlerin gizliliği.** Değer hiçbir komutta argüman olarak alınmaz. Hata iletileri satır numarasını ve sorunun türünü söyler, satırın içeriğini tekrarlamaz. Fazladan argüman, geçersiz ad veya var olmayan kaynak dosya hatasında yazdığınız metin gösterilmez. `--file` ve `--identity` ile verilen yollar ise hata iletilerinde görünür.
+**Değerlerin gizliliği.** Değer hiçbir komutta argüman olarak alınmaz. Hata iletileri satır numarasını ve sorunun türünü söyler, satırın içeriğini tekrarlamaz. Fazladan argüman, geçersiz ad veya var olmayan kaynak dosya hatasında yazdığınız metin gösterilmez. `--file` ve `--identity` ile verilen yollar, `--env` ve `--overlay` ile verilen adlar ise hata iletilerinde görünür.
 
 ### `.env` biçimi
 
@@ -130,13 +198,18 @@ Yeni listede eksik kalan biri varsa komut hata verir. Birini bilerek çıkarmak 
 ## Sınırlar
 
 - **macOS'ta çalıştırılması denenmedi.** Linux'ta geliştirildi ve test edildi. `aarch64-apple-darwin` hedefi için yalnızca `cargo clippy` geçti. macOS'a özgü kod yoktur. Windows desteklenmez.
-- Yalnızca `age1pq` anahtarları desteklenir. Klasik `age1...` (X25519), SSH ve eklenti anahtarları kullanılamaz.
+- Klasik `age1...` anahtarı kullanılabilir ama oluşturulmaz, bunun için `age-keygen` gerekir. age izin vermediği için klasik ve `age1pq` anahtarları aynı vault'ta birlikte bulunamaz. SSH ve eklenti anahtarları kullanılamaz.
+- Değerleri `$EDITOR` ile topluca düzenleme yoktur, çünkü bunun için diske açık metin yazmak gerekir.
+- `git diff` yalnızca adları gösterir, değeri değişen değişken fark olarak görünmez. Anahtar parolalıysa git her sürüm için parolayı yeniden sorar. Vault açılamıyorsa bunu söyleyen tek satır görünür.
+- `browse` içinde Enter değeri bitirir, çok satırlı değer yalnızca yapıştırılarak girilebilir. Program `kill` ile öldürülürse terminal bozuk kalabilir, `reset` düzeltir.
+- `doctor` git geçmişinde açık `.env` bulursa haber verir ama geçmişi temizlemez. Sızmış değerlerin değiştirilmesi gerekir.
+- Değişkeni eski bir sürüm değiştirirse değişiklik zamanı güncellenmez.
 - `$DEGISKEN` genişletilmez, olduğu gibi kalır.
 - direnv gibi klasöre girince otomatik yükleme yoktur.
 - `.env` dosyasını silmek diskteki blokların üzerine yazmaz. Yedeklerde, dosya sistemi anlık görüntülerinde veya git geçmişinde eski kopyalar kalabilir.
 - `.env` dosyasının ikinci bir sabit bağı (hard link) varsa o kopya açık metin olarak kalır.
 - `.env`, son karşılaştırma ile silme arasındaki çok kısa anda değişirse o değişiklik kaybolabilir.
-- `rekey` ile çıkarılan kişi, vault'un elindeki eski kopyalarını açmaya devam eder. Gizli değerlerin de değiştirilmesi gerekir.
+- `rekey` veya `remove-recipient` ile çıkarılan kişi, vault'un elindeki eski kopyalarını açmaya devam eder. Gizli değerlerin de değiştirilmesi gerekir.
 - `protect` eski, korumasız dosyanın disk bloklarının üzerine yazmaz. Yedekteki eski kopyalar da korumasız kalır.
 - Parolayı kaldıran bir komut yoktur, `age -d` ile açılabilir.
 - Değerler ve parola bellekte silinmez. Takas alanına veya çekirdek dökümüne düşebilir.
