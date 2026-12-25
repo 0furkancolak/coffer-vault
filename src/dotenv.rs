@@ -89,6 +89,10 @@ impl Document {
         Ok(Self { text, entries })
     }
 
+    pub fn empty() -> Self {
+        Self { text: String::new(), entries: Vec::new() }
+    }
+
     pub fn text(&self) -> &str {
         &self.text
     }

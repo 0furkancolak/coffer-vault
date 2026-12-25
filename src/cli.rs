@@ -64,8 +64,24 @@ pub enum Command {
         #[arg(long)]
         drop_recipients: bool,
     },
+    /// Print the public keys that can open the vault, one per line
+    Recipients,
+    /// Let more public keys open the vault
+    AddRecipient {
+        #[arg(value_name = "PUBLIC_KEY", required = true)]
+        public_keys: Vec<String>,
+    },
+    /// Stop public keys from opening new versions of the vault
+    RemoveRecipient {
+        #[arg(value_name = "PUBLIC_KEY", required = true)]
+        public_keys: Vec<String>,
+    },
     /// Print variable names, never values
-    List,
+    List {
+        /// Print JSON with the time of the last change in seconds since 1970
+        #[arg(long)]
+        json: bool,
+    },
     /// Compare the names in the vault with an example file; exit code 3 means they differ
     Check {
         /// File in .env format; its values are ignored

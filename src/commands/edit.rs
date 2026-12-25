@@ -9,7 +9,7 @@ use crate::dotenv::{self, Document, Entry};
 use crate::messages::tell;
 use crate::prompt;
 use crate::storage::{self, Existing, LOCK_TIMEOUT};
-use crate::vault::{MAX_PLAINTEXT_BYTES, Vault};
+use crate::vault::MAX_PLAINTEXT_BYTES;
 
 pub fn set(session: &Session, name: &str, empty: bool) -> Result<()> {
     // The text is not repeated: `set NAME=value` puts a secret here.
@@ -52,7 +52,8 @@ fn edit(session: &Session, change: impl FnOnce(&Document) -> Result<Document>) -
     session.identity()?;
     let _lock = storage::lock_directory_of(&session.vault, LOCK_TIMEOUT)?;
     let vault = session.open_vault()?;
-    let updated = Vault { document: change(&vault.document)?, recipients: vault.recipients };
+    let document = change(&vault.document)?;
+    let updated = vault.with_document(document);
     storage::write_atomically(&session.vault, &updated.seal()?, Existing::Replace)
 }
 

@@ -2,17 +2,17 @@
 
 use std::path::Path;
 
-use age::pq::Recipient;
 use anyhow::{Context, Result, ensure};
 
 use super::Session;
 use super::safety::{ensure_no_lost_recipients, ensure_recoverable};
 use crate::cli::EncryptArguments;
 use crate::dotenv::Document;
+use crate::keys::PublicKey;
 use crate::messages::tell;
 use crate::storage::{self, Existing, LOCK_TIMEOUT};
 use crate::vault::{self, Vault};
-use crate::{identity, source};
+use crate::{keys, source};
 
 const USE_FORCE: &str = "and was not changed; use --force to replace it";
 
@@ -26,13 +26,12 @@ pub fn encrypt(session: &Session, options: &EncryptArguments) -> Result<()> {
     // The source is read after the wait for the lock, so an edit made meanwhile is included.
     let _lock = storage::lock_directory_of(&session.vault, LOCK_TIMEOUT)?;
     let plaintext = read_source(&options.source)?;
-    let vault = Vault {
-        recipients: chosen_recipients(session, &options.recipients)?,
-        document: parse_source(&plaintext)?,
+    let new = Vault::new(chosen_recipients(session, &options.recipients)?, parse_source(&plaintext)?);
+    let vault = if options.force && session.vault.exists() {
+        replacement(session, new, options.drop_recipients)?
+    } else {
+        new
     };
-    if options.force && session.vault.exists() {
-        ensure_replaceable(session, &vault, options.drop_recipients)?;
-    }
     let ciphertext = vault.seal()?;
     if !options.keep_source {
         ensure_recoverable(&ciphertext, &vault, session.identity()?)?;
@@ -80,24 +79,26 @@ fn needs_own_key(session: &Session, options: &EncryptArguments) -> bool {
 /// The whole source is parsed first, so that errors carry its own line numbers.
 pub fn parse_source(plaintext: &[u8]) -> Result<Document> {
     let document = Document::parse_bytes(plaintext.to_vec()).context("cannot parse the source file")?;
-    Ok(Document::parse(vault::without_recipient_lines(document.text()).to_owned())?)
+    Ok(Document::parse(vault::without_header_lines(document.text()).to_owned())?)
 }
 
-fn chosen_recipients(session: &Session, public_keys: &[String]) -> Result<Vec<Recipient>> {
+fn chosen_recipients(session: &Session, public_keys: &[String]) -> Result<Vec<PublicKey>> {
     if public_keys.is_empty() {
-        return Ok(vec![session.identity()?.to_public()]);
+        return Ok(vec![session.identity()?.to_public()?]);
     }
-    identity::parse_recipients(public_keys)
+    keys::parse_public_keys(public_keys)
 }
 
-/// An empty source is usually the output of a failed command, not a wish to erase the vault.
-fn ensure_replaceable(session: &Session, new: &Vault, drop_recipients: bool) -> Result<()> {
+/// Checks the vault that is about to be replaced, and keeps the change times of equal values.
+fn replacement(session: &Session, new: Vault, drop_recipients: bool) -> Result<Vault> {
+    // An empty source is usually the output of a failed command, not a wish to erase the vault.
     ensure!(!new.document.entries().is_empty(), "source has no variables and will not replace a vault");
     if drop_recipients {
-        return Ok(());
+        return Ok(new);
     }
     let current = session
         .open_vault()
         .context("cannot check who would lose access, use --drop-recipients to replace the vault anyway")?;
-    ensure_no_lost_recipients(&current.recipients, &new.recipients)
+    ensure_no_lost_recipients(&current.recipients, &new.recipients)?;
+    Ok(current.with_document(new.document).with_recipients(new.recipients))
 }

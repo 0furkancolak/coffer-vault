@@ -6,4 +6,5 @@ mod interruption;
 mod merging;
 mod passphrase;
 mod project;
+mod recipients;
 mod terminal;

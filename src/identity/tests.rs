@@ -7,7 +7,7 @@ fn created_identity_is_private_and_loadable() {
     let recipient = create(&path, Protection::None).unwrap();
 
     assert_eq!(fs::metadata(&path).unwrap().permissions().mode() & 0o777, 0o600);
-    assert_eq!(load(&path).ok().unwrap().to_public().to_string(), recipient.to_string());
+    assert_eq!(load(&path).ok().unwrap().to_public().unwrap().to_string(), recipient.to_string());
 }
 
 #[test]
@@ -33,20 +33,11 @@ fn identity_readable_by_others_is_refused() {
 
 #[test]
 fn unusable_identity_files_are_refused() {
-    let key = Identity::generate().to_string();
+    let key = PrivateKey::generate().to_file_text().unwrap();
     let two_keys = format!("{0}\n{0}\n", key.expose_secret());
     for contents in ["", "# only a comment\n", "garbage\n", &two_keys] {
         assert!(parse_identity(contents.as_bytes()).is_err());
     }
-}
-
-#[test]
-fn private_key_passed_as_recipient_is_not_repeated() {
-    let private_key = Identity::generate().to_string().expose_secret().to_owned();
-    let error = parse_recipients(std::slice::from_ref(&private_key)).unwrap_err();
-    let message = format!("{error:#}");
-    assert!(message.contains("recipient 1"));
-    assert!(!message.contains(&private_key));
 }
 
 #[test]

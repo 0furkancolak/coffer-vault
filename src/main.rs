@@ -2,6 +2,7 @@ mod cli;
 mod commands;
 mod dotenv;
 mod identity;
+mod keys;
 mod launch;
 mod messages;
 mod prompt;

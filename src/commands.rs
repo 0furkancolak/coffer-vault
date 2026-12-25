@@ -4,22 +4,23 @@ mod check;
 mod edit;
 mod encrypt;
 mod keys;
+mod list;
 mod merge;
+mod recipients;
 mod safety;
 
 use std::cell::OnceCell;
 use std::ffi::OsString;
 use std::fs::File;
-use std::io::{self, Write};
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-use age::pq::Identity;
 use anyhow::{Context, Result};
 
 use crate::cli::{Arguments, Command};
 use crate::dotenv::{Document, Entry};
 use crate::identity::{self, Protection};
+use crate::keys::PrivateKey;
 use crate::launch::{self, LaunchError};
 use crate::storage;
 use crate::vault::{MAX_VAULT_BYTES, Vault};
@@ -42,8 +43,16 @@ pub fn execute(arguments: Arguments) -> Result<ExitCode> {
         Command::Set { name, empty } => edit::set(&session, &name, empty),
         Command::Unset { name } => edit::unset(&session, &name),
         Command::Rename { old_name, new_name } => edit::rename(&session, &old_name, &new_name),
-        Command::Rekey { recipients, drop_recipients } => keys::rekey(&session, &recipients, drop_recipients),
-        Command::List => list(&session),
+        Command::Rekey { recipients, drop_recipients } => {
+            recipients::rekey(&session, &recipients, drop_recipients)
+        }
+        Command::Recipients => recipients::list(&session),
+        Command::AddRecipient { public_keys } => recipients::add(&session, &public_keys),
+        Command::RemoveRecipient { public_keys } => recipients::remove(&session, &public_keys),
+        Command::List { json } => {
+            let format = if json { list::Format::Json } else { list::Format::Lines };
+            list::list(&session, format)
+        }
         Command::Check { example } => return check::check(&session, &example),
         Command::Run { only, command } => run(&session, only.as_deref(), &command),
     }?;
@@ -57,13 +66,13 @@ pub fn exit_code_for(error: &anyhow::Error) -> ExitCode {
 struct Session {
     vault: PathBuf,
     identity_path: PathBuf,
-    identity: OnceCell<Identity>,
+    identity: OnceCell<PrivateKey>,
 }
 
 impl Session {
     /// Loads the user's key on first use. Commands that take the lock call this before it, so
     /// that a wait for the user never blocks other processes.
-    fn identity(&self) -> Result<&Identity> {
+    fn identity(&self) -> Result<&PrivateKey> {
         if let Some(identity) = self.identity.get() {
             return Ok(identity);
         }
@@ -79,15 +88,6 @@ impl Session {
             .with_context(|| format!("cannot read {}", self.vault.display()))?;
         Vault::open(&ciphertext, identity).with_context(|| format!("cannot open {}", self.vault.display()))
     }
-}
-
-fn list(session: &Session) -> Result<()> {
-    let vault = session.open_vault()?;
-    let mut output = io::stdout().lock();
-    for entry in vault.document.entries() {
-        writeln!(output, "{}", entry.name)?;
-    }
-    Ok(())
 }
 
 fn run(session: &Session, only: Option<&[String]>, command: &[OsString]) -> Result<()> {

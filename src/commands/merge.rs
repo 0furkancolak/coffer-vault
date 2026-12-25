@@ -9,7 +9,6 @@ use crate::cli::MergeArguments;
 use crate::dotenv::MergedNames;
 use crate::messages::tell;
 use crate::storage::{self, Existing, LOCK_TIMEOUT};
-use crate::vault::Vault;
 
 pub fn merge(session: &Session, options: &MergeArguments) -> Result<()> {
     ensure_usable_source(session, &options.source, options.keep_source)?;
@@ -23,7 +22,7 @@ pub fn merge(session: &Session, options: &MergeArguments) -> Result<()> {
 
     let current = session.open_vault()?;
     let (document, names) = current.document.merged(&source)?;
-    let updated = Vault { document, recipients: current.recipients };
+    let updated = current.with_document(document);
     if names != MergedNames::default() {
         let ciphertext = updated.seal()?;
         ensure_recoverable(&ciphertext, &updated, session.identity()?)?;

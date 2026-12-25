@@ -20,3 +20,18 @@ fn vaults_from_earlier_versions_can_be_read_and_edited() {
     assert_eq!(project.value_of("PORT"), "9090");
     assert_eq!(stdout(&project.run(&["list"])), "TOKEN\nPORT\n");
 }
+
+#[test]
+fn times_are_unknown_for_values_from_earlier_versions() {
+    let project = Project::new();
+    fs::write(project.path("identity.txt"), IDENTITY).unwrap();
+    fs::write(project.path(".env.age"), VAULT).unwrap();
+    let list = || stdout(&project.run(&["list", "--json"]));
+    assert_eq!(
+        list(),
+        "[{\"name\":\"TOKEN\",\"changed_at\":null},{\"name\":\"PORT\",\"changed_at\":null}]\n"
+    );
+    assert_success(&project.set("PORT", "9090"));
+    assert!(list().contains("{\"name\":\"TOKEN\",\"changed_at\":null}"));
+    assert!(!list().contains("{\"name\":\"PORT\",\"changed_at\":null}"));
+}
