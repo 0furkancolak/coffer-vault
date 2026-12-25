@@ -1,5 +1,6 @@
 //! Dispatches subcommands. The larger ones have their own module.
 
+mod browse;
 mod check;
 mod diff;
 mod doctor;
@@ -64,6 +65,7 @@ pub fn execute(arguments: Arguments) -> Result<ExitCode> {
         }
         Command::Check { example } => return check::check(&session, &example),
         Command::Diff { other } => return diff::diff(&session, &other),
+        Command::Browse => browse::browse(&session),
         Command::Doctor => return doctor::doctor(&session),
         Command::Textconv { file } => list::textconv(&session, &file),
         Command::Completions { shell } => cli::print_completions(shell),

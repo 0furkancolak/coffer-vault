@@ -1,4 +1,5 @@
 mod basics;
+mod browsing;
 mod checking;
 mod compatibility;
 mod editing;

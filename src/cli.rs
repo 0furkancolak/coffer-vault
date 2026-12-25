@@ -106,6 +106,8 @@ pub enum Command {
     },
     /// Print the environments that have a vault in the current directory
     Envs,
+    /// Search, set, rename and remove variables in a full-screen list that never shows values
+    Browse,
     /// Look for common mistakes; exit code 3 means there are problems
     ///
     /// Checks the private key, the vault, whether git tracks or ignores the plaintext file, and

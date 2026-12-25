@@ -60,20 +60,32 @@ pub fn generate(session: &Session, options: &GenerateArguments) -> Result<()> {
 }
 
 pub fn unset(session: &Session, name: &str) -> Result<()> {
-    edit(session, |document| Ok(document.without(existing(document, name)?)?))?;
+    remove(session, name)?;
     tell(format_args!("Removed {name} from {}.", session.vault.display()));
     Ok(())
 }
 
 pub fn rename(session: &Session, old_name: &str, new_name: &str) -> Result<()> {
+    change_name(session, old_name, new_name)?;
+    tell(format_args!("Renamed {old_name} to {new_name} in {}.", session.vault.display()));
+    Ok(())
+}
+
+pub fn store(session: &Session, name: &str, value: &str) -> Result<()> {
+    edit(session, |document| Ok(document.with_value(name, value)?))
+}
+
+pub fn remove(session: &Session, name: &str) -> Result<()> {
+    edit(session, |document| Ok(document.without(existing(document, name)?)?))
+}
+
+pub fn change_name(session: &Session, old_name: &str, new_name: &str) -> Result<()> {
     ensure!(dotenv::is_valid_name(new_name), "the new name is an invalid variable name");
     edit(session, |document| {
         let entry = existing(document, old_name)?;
         ensure!(document.entry(new_name).is_none(), "a variable with the new name already exists");
         Ok(document.renamed(entry, new_name)?)
-    })?;
-    tell(format_args!("Renamed {old_name} to {new_name} in {}.", session.vault.display()));
-    Ok(())
+    })
 }
 
 /// The name is not repeated, because it may be a value typed in the wrong place.

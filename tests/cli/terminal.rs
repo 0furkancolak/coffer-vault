@@ -17,9 +17,31 @@ pub struct Session {
 }
 
 /// Answers each prompt in turn, then waits for the command to end.
-pub fn run_on_terminal(mut command: Command, answers: &[(&str, &str)]) -> Session {
+pub fn run_on_terminal(command: Command, answers: &[(&str, &str)]) -> Session {
+    let lines: Vec<(&str, String)> =
+        answers.iter().map(|(prompt, answer)| (*prompt, format!("{answer}\n"))).collect();
+    let steps: Vec<(&str, &str)> = lines.iter().map(|(prompt, line)| (*prompt, line.as_str())).collect();
+    run(command, &steps, Stdout::Captured)
+}
+
+/// Runs a full-screen program: waits for each text and then sends the keys exactly as given.
+pub fn press_keys(command: Command, steps: &[(&str, &str)]) -> Session {
+    run(command, steps, Stdout::Terminal)
+}
+
+#[derive(PartialEq, Eq)]
+enum Stdout {
+    Terminal,
+    Captured,
+}
+
+fn run(mut command: Command, steps: &[(&str, &str)], stdout_target: Stdout) -> Session {
     let (terminal, program_side) = open_terminal();
-    command.stdin(program_side.try_clone().unwrap()).stderr(program_side).stdout(Stdio::piped());
+    let stdout = match stdout_target {
+        Stdout::Terminal => program_side.try_clone().unwrap().into(),
+        Stdout::Captured => Stdio::piped(),
+    };
+    command.stdin(program_side.try_clone().unwrap()).stderr(program_side).stdout(stdout);
     // SAFETY: only async-signal-safe calls run between fork and exec.
     unsafe {
         command.pre_exec(become_terminal_owner);
@@ -29,14 +51,16 @@ pub fn run_on_terminal(mut command: Command, answers: &[(&str, &str)]) -> Sessio
     drop(command);
 
     let mut screen = Screen { terminal, text: String::new(), deadline: Instant::now() + PATIENCE };
-    for (prompt, answer) in answers {
+    for (prompt, keys) in steps {
         screen.wait_for_prompt(prompt, &mut child);
-        writeln!(screen.terminal, "{answer}").unwrap();
+        write!(screen.terminal, "{keys}").unwrap();
     }
     while screen.read_more(&mut child) {}
 
     let mut stdout = String::new();
-    child.stdout.take().unwrap().read_to_string(&mut stdout).unwrap();
+    if let Some(mut captured) = child.stdout.take() {
+        captured.read_to_string(&mut stdout).unwrap();
+    }
     Session { status: child.wait().unwrap(), screen: screen.text, stdout }
 }
 
@@ -90,6 +114,7 @@ impl Screen {
 
 fn open_terminal() -> (File, OwnedFd) {
     let (mut terminal, mut program_side) = (-1, -1);
+    let mut size = libc::winsize { ws_row: 24, ws_col: 80, ws_xpixel: 0, ws_ypixel: 0 };
     // SAFETY: openpty fills in two descriptors that are owned here afterwards.
     unsafe {
         let result = libc::openpty(
@@ -97,7 +122,7 @@ fn open_terminal() -> (File, OwnedFd) {
             &mut program_side,
             std::ptr::null_mut(),
             std::ptr::null_mut(),
-            std::ptr::null_mut(),
+            &raw mut size,
         );
         assert_eq!(result, 0, "{}", io::Error::last_os_error());
         libc::fcntl(terminal, libc::F_SETFD, libc::FD_CLOEXEC);
