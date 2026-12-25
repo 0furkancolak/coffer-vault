@@ -9,3 +9,10 @@ ignore-dev-dependencies = true
 
 [private]
 ignore = true
+
+# A template text would not name the owners of these crates. Their own files do.
+[type-map.clarify]
+license = "MIT"
+[[type-map.clarify.files]]
+path = "LICENSE-MIT"
+checksum = "b47fb719a40d9ef9c8e3be525c41ce129c46d613cfc96a91bddd7c19dcebf7a1"
