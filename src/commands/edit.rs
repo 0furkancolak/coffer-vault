@@ -1,27 +1,61 @@
 //! Commands that change variables inside a vault.
 
+use std::collections::HashSet;
 use std::io::{self, IsTerminal};
 
 use anyhow::{Context, Result, ensure};
 
 use super::Session;
+use crate::cli::{GenerateArguments, SetArguments};
 use crate::dotenv::{self, Document, Entry};
 use crate::messages::tell;
-use crate::prompt;
 use crate::storage::{self, Existing, LOCK_TIMEOUT};
 use crate::vault::MAX_PLAINTEXT_BYTES;
+use crate::{prompt, random, source};
 
-pub fn set(session: &Session, name: &str, empty: bool) -> Result<()> {
-    // The text is not repeated: `set NAME=value` puts a secret here.
+pub fn set(session: &Session, options: &SetArguments) -> Result<()> {
+    let names: Vec<&str> = std::iter::once(&options.name).chain(&options.also).map(String::as_str).collect();
+    ensure_usable_names(&names)?;
+    session.identity()?;
+    let values = read_values(&names, options)?;
+
+    edit(session, |document| {
+        let mut updated = document.with_value(names[0], &values[0])?;
+        for (name, value) in names.iter().zip(&values).skip(1) {
+            updated = updated.with_value(name, value)?;
+        }
+        Ok(updated)
+    })?;
+    tell(format_args!("Updated {} in {}.", names.join(", "), session.vault.display()));
+    if let Some(path) = &options.from_file {
+        tell(format_args!("{} still holds the value in plaintext.", path.display()));
+    }
+    Ok(())
+}
+
+/// The text is not repeated: `set NAME=value` puts a secret here.
+fn ensure_usable_names(names: &[&str]) -> Result<()> {
     ensure!(
-        dotenv::is_valid_name(name),
+        names.iter().all(|name| dotenv::is_valid_name(name)),
         "invalid variable name; the value is read from stdin, not arguments"
     );
-    session.identity()?;
-    let value = if empty { String::new() } else { read_value(name)? };
+    let different: HashSet<&&str> = names.iter().collect();
+    ensure!(different.len() == names.len(), "the same name was given twice");
+    Ok(())
+}
 
-    edit(session, |document| Ok(document.with_value(name, &value)?))?;
-    tell(format_args!("Updated {name} in {}.", session.vault.display()));
+pub fn generate(session: &Session, options: &GenerateArguments) -> Result<()> {
+    let name = &options.name;
+    ensure!(dotenv::is_valid_name(name), "invalid variable name");
+    let value = random::text(options.alphabet, options.length.into())?;
+    edit(session, |document| {
+        ensure!(
+            options.replace || document.entry(name).is_none(),
+            "{name} already has a value; use --replace to lose it"
+        );
+        Ok(document.with_value(name, &value)?)
+    })?;
+    tell(format_args!("Stored a random value for {name} in {}.", session.vault.display()));
     Ok(())
 }
 
@@ -57,19 +91,34 @@ fn edit(session: &Session, change: impl FnOnce(&Document) -> Result<Document>) -
     storage::write_atomically(&session.vault, &updated.seal()?, Existing::Replace)
 }
 
-/// Empty input is an error, because a failed command in a pipe looks exactly like it.
-fn read_value(name: &str) -> Result<String> {
-    let value = if io::stdin().is_terminal() { prompt::value(name)? } else { read_piped_value()? };
-    ensure!(!value.is_empty(), "no value was given; use --empty to store an empty value");
-    Ok(value)
-}
-
-fn read_piped_value() -> Result<String> {
+fn read_values(names: &[&str], options: &SetArguments) -> Result<Vec<String>> {
+    if options.empty {
+        return Ok(vec![String::new(); names.len()]);
+    }
+    if let Some(path) = &options.from_file {
+        let bytes = source::read(path).context("cannot read the value file")?;
+        return Ok(vec![to_value(bytes)?]);
+    }
+    if io::stdin().is_terminal() {
+        return names.iter().map(|name| ensure_not_empty(prompt::value(name)?)).collect();
+    }
+    ensure!(names.len() == 1, "several values are only read from a terminal, set them one by one");
     let bytes =
         storage::read_limited(io::stdin(), MAX_PLAINTEXT_BYTES).context("cannot read value from stdin")?;
+    Ok(vec![to_value(bytes)?])
+}
+
+/// One final line break is dropped, because commands and editors add it.
+fn to_value(bytes: Vec<u8>) -> Result<String> {
     let mut value = String::from_utf8(bytes).ok().context("value is not valid UTF-8")?;
     if value.ends_with('\n') {
         value.pop();
     }
+    ensure_not_empty(value)
+}
+
+/// Empty input is an error, because a failed command in a pipe looks exactly like it.
+fn ensure_not_empty(value: String) -> Result<String> {
+    ensure!(!value.is_empty(), "no value was given; use --empty to store an empty value");
     Ok(value)
 }

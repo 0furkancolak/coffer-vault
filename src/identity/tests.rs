@@ -44,7 +44,7 @@ fn unusable_identity_files_are_refused() {
 fn locked_text_opens_only_with_its_passphrase() {
     let passphrase = "made up".to_owned().into();
     let locked = lock::lock(b"text", &passphrase).unwrap();
-    assert!(lock::is_locked(&locked) && !lock::is_locked(b"# public key: age1pq1\n"));
+    assert!(keys::is_age_file(&locked) && !keys::is_age_file(b"# public key: age1pq1\n"));
     assert_eq!(lock::unlock(&locked, &passphrase).unwrap(), b"text");
     assert!(lock::unlock(&locked, &"made  up".to_owned().into()).is_err());
     assert!(lock::unlock(&locked[..locked.len() - 1], &passphrase).is_err());

@@ -2,11 +2,13 @@
 
 use crate::project::*;
 
-const CHANGES: [&str; 5] = [
+const CHANGES: [&str; 7] = [
     "set TOKEN --empty",
     "unset TOKEN",
     "rename TOKEN NEW",
     "merge .env",
+    "generate NEW",
+    "set TOKEN --from-file .env",
     "encrypt --force --drop-recipients",
 ];
 

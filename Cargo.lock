@@ -284,6 +284,7 @@ dependencies = [
  "age",
  "anyhow",
  "clap",
+ "getrandom",
  "libc",
  "rpassword 8.0.0",
  "tempfile",

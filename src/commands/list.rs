@@ -1,10 +1,12 @@
-//! `list`: names, and when their values changed.
+//! `list` and `envs`.
 
+use std::fs;
 use std::io::{self, Write};
 
-use anyhow::Result;
+use anyhow::{Context, Result};
 
 use super::Session;
+use crate::environment::{self, VaultFile};
 use crate::vault::Vault;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -39,4 +41,21 @@ fn to_json(vault: &Vault) -> String {
         })
         .collect();
     format!("[{}]", items.join(","))
+}
+
+/// Lists the vaults of the current directory without opening them.
+pub fn environments() -> Result<()> {
+    let mut vaults = Vec::new();
+    for file in fs::read_dir(".").context("cannot read the current directory")? {
+        vaults.extend(file?.file_name().to_str().and_then(environment::vault_file));
+    }
+    vaults.sort();
+    let mut output = io::stdout().lock();
+    for vault in vaults {
+        match vault {
+            VaultFile::Default => writeln!(output, "(default)")?,
+            VaultFile::Named(name) => writeln!(output, "{name}")?,
+        }
+    }
+    Ok(())
 }

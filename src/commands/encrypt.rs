@@ -18,14 +18,15 @@ const USE_FORCE: &str = "and was not changed; use --force to replace it";
 
 pub fn encrypt(session: &Session, options: &EncryptArguments) -> Result<()> {
     ensure!(options.force || !options.drop_recipients, "--drop-recipients can only be used with --force");
-    ensure_usable_source(session, &options.source, options.keep_source)?;
+    let source = options.source.as_ref().unwrap_or(&session.plaintext);
+    ensure_usable_source(session, source, options.keep_source)?;
     if needs_own_key(session, options) {
         session.identity()?;
     }
 
     // The source is read after the wait for the lock, so an edit made meanwhile is included.
     let _lock = storage::lock_directory_of(&session.vault, LOCK_TIMEOUT)?;
-    let plaintext = read_source(&options.source)?;
+    let plaintext = read_source(source)?;
     let new = Vault::new(chosen_recipients(session, &options.recipients)?, parse_source(&plaintext)?);
     let vault = if options.force && session.vault.exists() {
         replacement(session, new, options.drop_recipients)?
@@ -46,7 +47,7 @@ pub fn encrypt(session: &Session, options: &EncryptArguments) -> Result<()> {
         vault.recipients.len()
     ));
     if !options.keep_source {
-        delete_source(&options.source, &plaintext)?;
+        delete_source(source, &plaintext)?;
     }
     Ok(())
 }

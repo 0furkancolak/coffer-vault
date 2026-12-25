@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 use age::secrecy::ExposeSecret;
 use anyhow::{Context, Result, bail, ensure};
 
-use crate::keys::{PrivateKey, PublicKey};
+use crate::keys::{self, PrivateKey, PublicKey};
 use crate::prompt;
 use crate::storage::{self, Existing};
 
@@ -63,7 +63,7 @@ pub fn load(path: &Path) -> Result<PrivateKey> {
 /// Asks for the passphrase if the file has one.
 fn read_unlocked(path: &Path) -> Result<Vec<u8>> {
     let contents = read_private_file(path)?;
-    if !lock::is_locked(&contents) {
+    if !keys::is_age_file(&contents) {
         return Ok(contents);
     }
     lock::unlock(&contents, &prompt::current_passphrase()?)

@@ -1,33 +1,39 @@
 //! Dispatches subcommands. The larger ones have their own module.
 
 mod check;
+mod diff;
 mod edit;
 mod encrypt;
 mod keys;
 mod list;
 mod merge;
 mod recipients;
+mod run;
 mod safety;
 
 use std::cell::OnceCell;
-use std::ffi::OsString;
 use std::fs::File;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use anyhow::{Context, Result};
 
 use crate::cli::{Arguments, Command};
-use crate::dotenv::{Document, Entry};
+use crate::environment::{self, EnvironmentName};
 use crate::identity::{self, Protection};
 use crate::keys::PrivateKey;
-use crate::launch::{self, LaunchError};
+use crate::launch::LaunchError;
 use crate::storage;
 use crate::vault::{MAX_VAULT_BYTES, Vault};
 
+/// Exit code of a comparison that worked and found differences. It is separate from 1 (failure)
+/// and 2 (usage), so that a script can tell them apart.
+const DIFFERENCES_FOUND: u8 = 3;
+
 pub fn execute(arguments: Arguments) -> Result<ExitCode> {
     let session = Session {
-        vault: arguments.file,
+        vault: arguments.env.as_ref().map_or(arguments.file, EnvironmentName::vault_path),
+        plaintext: environment::plaintext_path(arguments.env.as_ref()),
         identity_path: arguments.identity.map_or_else(identity::default_path, Ok)?,
         identity: OnceCell::new(),
     };
@@ -40,7 +46,9 @@ pub fn execute(arguments: Arguments) -> Result<ExitCode> {
         Command::PublicKey => keys::public_key(&session),
         Command::Encrypt(options) => encrypt::encrypt(&session, &options),
         Command::Merge(options) => merge::merge(&session, &options),
-        Command::Set { name, empty } => edit::set(&session, &name, empty),
+        Command::Set(options) => edit::set(&session, &options),
+        Command::Generate(options) => edit::generate(&session, &options),
+        Command::Envs => list::environments(),
         Command::Unset { name } => edit::unset(&session, &name),
         Command::Rename { old_name, new_name } => edit::rename(&session, &old_name, &new_name),
         Command::Rekey { recipients, drop_recipients } => {
@@ -54,7 +62,8 @@ pub fn execute(arguments: Arguments) -> Result<ExitCode> {
             list::list(&session, format)
         }
         Command::Check { example } => return check::check(&session, &example),
-        Command::Run { only, command } => run(&session, only.as_deref(), &command),
+        Command::Diff { other } => return diff::diff(&session, &other),
+        Command::Run(options) => run::run(&session, &options),
     }?;
     Ok(ExitCode::SUCCESS)
 }
@@ -65,6 +74,8 @@ pub fn exit_code_for(error: &anyhow::Error) -> ExitCode {
 
 struct Session {
     vault: PathBuf,
+    /// Where the plaintext of this vault would be.
+    plaintext: PathBuf,
     identity_path: PathBuf,
     identity: OnceCell<PrivateKey>,
 }
@@ -81,29 +92,15 @@ impl Session {
     }
 
     fn open_vault(&self) -> Result<Vault> {
+        self.open_vault_at(&self.vault)
+    }
+
+    fn open_vault_at(&self, path: &Path) -> Result<Vault> {
         let identity = self.identity()?;
-        let ciphertext = File::open(&self.vault)
+        let ciphertext = File::open(path)
             .map_err(anyhow::Error::from)
             .and_then(|file| storage::read_limited(file, MAX_VAULT_BYTES))
-            .with_context(|| format!("cannot read {}", self.vault.display()))?;
-        Vault::open(&ciphertext, identity).with_context(|| format!("cannot open {}", self.vault.display()))
+            .with_context(|| format!("cannot read {}", path.display()))?;
+        Vault::open(&ciphertext, identity).with_context(|| format!("cannot open {}", path.display()))
     }
-}
-
-fn run(session: &Session, only: Option<&[String]>, command: &[OsString]) -> Result<()> {
-    let (program, arguments) = command.split_first().context("no command given")?;
-    let vault = session.open_vault()?;
-    let variables = match only {
-        Some(names) => select(&vault.document, names)?,
-        None => vault.document.entries().iter().collect(),
-    };
-    Err(launch::replace_process(program, arguments, &variables).into())
-}
-
-/// An unknown name is an error, so that a typing mistake does not start a half-configured command.
-fn select<'a>(document: &'a Document, names: &[String]) -> Result<Vec<&'a Entry>> {
-    let find = |(index, name): (usize, &String)| {
-        document.entry(name).with_context(|| format!("name {} of --only is not in the vault", index + 1))
-    };
-    names.iter().enumerate().map(find).collect()
 }

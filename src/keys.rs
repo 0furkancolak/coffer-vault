@@ -10,10 +10,15 @@ use age::secrecy::{ExposeSecret, SecretString};
 use age::{pq, x25519};
 use anyhow::{Context, Result, anyhow, ensure};
 
+const AGE_FILE_START: &[u8] = b"age-encryption.org/v1\n";
 const HYBRID_PREFIX: &str = "age1pq1";
 const CLASSIC_PREFIX: &str = "age1";
 const CLASSIC_LENGTH: usize = 62;
 const HYBRID_PRIVATE_PREFIX: &str = "AGE-SECRET-KEY-PQ-1";
+
+pub fn is_age_file(contents: &[u8]) -> bool {
+    contents.starts_with(AGE_FILE_START)
+}
 
 /// age refuses to mix the two kinds in one file, because one classic recipient would take away
 /// the protection against quantum computers from all the others.

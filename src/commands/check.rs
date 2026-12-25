@@ -6,13 +6,10 @@ use std::process::ExitCode;
 
 use anyhow::{Context, Result};
 
-use super::Session;
+use super::{DIFFERENCES_FOUND, Session};
 use crate::dotenv::{Document, Entry};
 use crate::messages::tell;
 use crate::source;
-
-/// Separate from 1 (failure) and 2 (usage), so that a script can tell them apart.
-const NAMES_DIFFER: u8 = 3;
 
 pub fn check(session: &Session, example_path: &Path) -> Result<ExitCode> {
     let example = source::read(example_path).context("cannot read the example file")?;
@@ -33,7 +30,7 @@ pub fn check(session: &Session, example_path: &Path) -> Result<ExitCode> {
         return Ok(ExitCode::SUCCESS);
     }
     tell(format_args!("{} names are missing from the vault, {} are extra.", missing.len(), extra.len()));
-    Ok(ExitCode::from(NAMES_DIFFER))
+    Ok(ExitCode::from(DIFFERENCES_FOUND))
 }
 
 fn names_only_in<'a>(document: &'a Document, other: &Document) -> Vec<&'a str> {

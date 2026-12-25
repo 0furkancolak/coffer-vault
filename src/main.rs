@@ -1,11 +1,13 @@
 mod cli;
 mod commands;
 mod dotenv;
+mod environment;
 mod identity;
 mod keys;
 mod launch;
 mod messages;
 mod prompt;
+mod random;
 mod source;
 mod storage;
 mod vault;

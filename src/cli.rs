@@ -5,7 +5,9 @@ use std::process::ExitCode;
 use clap::error::{ContextKind, ContextValue, ErrorKind};
 use clap::{Args, Parser, Subcommand};
 
+use crate::environment::EnvironmentName;
 use crate::messages::tell;
+use crate::random::Alphabet;
 
 const USAGE_ERROR: u8 = 2;
 const IDENTITY_VARIABLE: &str = "COFFER_VAULT_IDENTITY";
@@ -19,6 +21,11 @@ pub struct Arguments {
     /// Encrypted vault file
     #[arg(short, long, global = true, default_value = ".env.age")]
     pub file: PathBuf,
+
+    /// Use the vault of an environment, such as .env.prod.age for prod
+    #[arg(long, global = true, value_name = "NAME", conflicts_with = "file",
+        value_parser = EnvironmentName::parse)]
+    pub env: Option<EnvironmentName>,
 
     /// Private key file [default: ~/.config/coffer-vault/identity.txt]
     #[arg(short, long, global = true, env = IDENTITY_VARIABLE)]
@@ -45,12 +52,9 @@ pub enum Command {
     /// Add new and changed variables of a .env file to the vault, then delete the file
     Merge(MergeArguments),
     /// Add or change one variable; the value is read from a hidden prompt or from stdin
-    Set {
-        name: String,
-        /// Store an empty value without reading any input
-        #[arg(long)]
-        empty: bool,
-    },
+    Set(SetArguments),
+    /// Store a random value without showing it
+    Generate(GenerateArguments),
     /// Remove one variable
     Unset { name: String },
     /// Give one variable a new name; its value, place and comment stay
@@ -88,21 +92,75 @@ pub enum Command {
         #[arg(default_value = ".env.example")]
         example: PathBuf,
     },
-    /// Replace coffer-vault with a command that receives the variables
-    Run {
-        /// Pass only these variables of the vault, separated by commas
-        #[arg(long, value_name = "NAMES", value_delimiter = ',')]
-        only: Option<Vec<String>>,
-        #[arg(last = true, required = true)]
-        command: Vec<OsString>,
+    /// Compare the vault with another vault or .env file: names, and whether values are equal
+    ///
+    /// Prints same, different, missing (only in the other file) or extra (only in the vault)
+    /// before each name. Exit code 3 means there are differences.
+    Diff {
+        /// Name of an environment, or a path; ./NAME is the file with that name
+        other: String,
     },
+    /// Print the environments that have a vault in the current directory
+    Envs,
+    /// Replace coffer-vault with a command that receives the variables
+    Run(RunArguments),
+}
+
+#[derive(Args)]
+pub struct SetArguments {
+    pub name: String,
+
+    /// One more variable to ask for; repeatable, all are stored together
+    #[arg(long, value_name = "NAME")]
+    pub also: Vec<String>,
+
+    /// Store an empty value without reading any input
+    #[arg(long)]
+    pub empty: bool,
+
+    /// Read the value from a file, which may have many lines; the file is not deleted
+    #[arg(long, value_name = "PATH", conflicts_with_all = ["empty", "also"])]
+    pub from_file: Option<PathBuf>,
+}
+
+#[derive(Args)]
+pub struct GenerateArguments {
+    pub name: String,
+
+    /// Number of characters, from 8 to 1024
+    #[arg(long, default_value_t = 32, value_parser = clap::value_parser!(u16).range(8..=1024))]
+    pub length: u16,
+
+    #[arg(long, value_enum, default_value_t = Alphabet::Alphanumeric)]
+    pub alphabet: Alphabet,
+
+    /// Replace a value that is already there
+    #[arg(long)]
+    pub replace: bool,
+}
+
+#[derive(Args)]
+pub struct RunArguments {
+    /// Pass only these variables, separated by commas
+    #[arg(long, value_name = "NAMES", value_delimiter = ',')]
+    pub only: Option<Vec<String>>,
+
+    /// Do not start the command unless these variables have a value, separated by commas
+    #[arg(long, value_name = "NAMES", value_delimiter = ',')]
+    pub require: Vec<String>,
+
+    /// Add the variables of another vault, given as environment or path; repeatable, later ones win
+    #[arg(long, value_name = "VAULT")]
+    pub overlay: Vec<String>,
+
+    #[arg(last = true, required = true)]
+    pub command: Vec<OsString>,
 }
 
 #[derive(Args)]
 pub struct EncryptArguments {
-    /// Plaintext file to encrypt
-    #[arg(default_value = ".env")]
-    pub source: PathBuf,
+    /// Plaintext file to encrypt [default: .env, or .env.NAME with --env NAME]
+    pub source: Option<PathBuf>,
 
     /// Public key that may open the vault; repeatable [default: your own key]
     #[arg(short, long = "recipient", value_name = "PUBLIC_KEY")]
@@ -169,7 +227,10 @@ fn report_usage_error(error: &clap::Error) {
 fn names_of_arguments_at_fault(error: &clap::Error) -> Option<String> {
     let has_defined_names = matches!(
         error.kind(),
-        ErrorKind::MissingRequiredArgument | ErrorKind::InvalidValue | ErrorKind::ArgumentConflict
+        ErrorKind::MissingRequiredArgument
+            | ErrorKind::InvalidValue
+            | ErrorKind::ValueValidation
+            | ErrorKind::ArgumentConflict
     );
     if !has_defined_names {
         return None;
