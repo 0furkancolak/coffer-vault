@@ -2,6 +2,7 @@ mod cli;
 mod commands;
 mod dotenv;
 mod environment;
+mod git;
 mod identity;
 mod keys;
 mod launch;

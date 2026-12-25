@@ -1,14 +1,18 @@
 use std::ffi::OsString;
+use std::io::{self, Write};
 use std::path::PathBuf;
 use std::process::ExitCode;
 
+use anyhow::Result;
 use clap::error::{ContextKind, ContextValue, ErrorKind};
-use clap::{Args, Parser, Subcommand};
+use clap::{Args, CommandFactory, Parser, Subcommand};
+use clap_complete::Shell;
 
 use crate::environment::EnvironmentName;
 use crate::messages::tell;
 use crate::random::Alphabet;
 
+const PROGRAM_NAME: &str = "coffer-vault";
 const USAGE_ERROR: u8 = 2;
 const IDENTITY_VARIABLE: &str = "COFFER_VAULT_IDENTITY";
 /// Only the usage line of `run` contains this.
@@ -102,6 +106,15 @@ pub enum Command {
     },
     /// Print the environments that have a vault in the current directory
     Envs,
+    /// Look for common mistakes; exit code 3 means there are problems
+    ///
+    /// Checks the private key, the vault, whether git tracks or ignores the plaintext file, and
+    /// files left by interrupted writes. Nothing is changed.
+    Doctor,
+    /// Print the names in a vault file, for use as a git diff driver
+    Textconv { file: PathBuf },
+    /// Print a completion script
+    Completions { shell: Shell },
     /// Replace coffer-vault with a command that receives the variables
     Run(RunArguments),
 }
@@ -189,7 +202,7 @@ pub struct MergeArguments {
     pub keep_source: bool,
 }
 
-pub fn parse() -> Result<Arguments, ExitCode> {
+pub fn parse() -> std::result::Result<Arguments, ExitCode> {
     Arguments::try_parse().map_err(|error| {
         if is_help_text(&error) {
             // Nothing useful is left to do if the output is closed.
@@ -199,6 +212,13 @@ pub fn parse() -> Result<Arguments, ExitCode> {
         }
         if error.use_stderr() { ExitCode::from(USAGE_ERROR) } else { ExitCode::SUCCESS }
     })
+}
+
+pub fn print_completions(shell: Shell) -> Result<()> {
+    let mut script = Vec::new();
+    clap_complete::generate(shell, &mut Arguments::command(), PROGRAM_NAME, &mut script);
+    io::stdout().write_all(&script)?;
+    Ok(())
 }
 
 fn is_help_text(error: &clap::Error) -> bool {

@@ -13,6 +13,8 @@ use anyhow::{Context, Result, anyhow, bail, ensure};
 use tempfile::NamedTempFile;
 
 pub const LOCK_TIMEOUT: Duration = Duration::from_secs(10);
+const TEMPORARY_PREFIX: &str = ".coffer-vault-";
+const TEMPORARY_SUFFIX: &str = ".tmp";
 const LOCK_RETRY_INTERVAL: Duration = Duration::from_millis(50);
 
 /// What to do when the target of a write is already there.
@@ -46,10 +48,16 @@ pub fn write_atomically(path: &Path, contents: &[u8], existing: Existing) -> Res
 
 fn write_temporary(directory: &Path, contents: &[u8]) -> Result<NamedTempFile> {
     let mut temporary =
-        tempfile::Builder::new().prefix(".coffer-vault-").suffix(".tmp").tempfile_in(directory)?;
+        tempfile::Builder::new().prefix(TEMPORARY_PREFIX).suffix(TEMPORARY_SUFFIX).tempfile_in(directory)?;
     temporary.write_all(contents)?;
     temporary.as_file().sync_all()?;
     Ok(temporary)
+}
+
+/// Whether this program made the file and was stopped before it could rename it.
+pub fn is_temporary(path: &Path) -> bool {
+    let name = path.file_name().and_then(|name| name.to_str()).unwrap_or_default();
+    name.starts_with(TEMPORARY_PREFIX) && name.ends_with(TEMPORARY_SUFFIX)
 }
 
 fn move_into_place(temporary: NamedTempFile, target: &Path, existing: Existing) -> Result<()> {

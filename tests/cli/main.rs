@@ -8,5 +8,6 @@ mod merging;
 mod passphrase;
 mod project;
 mod recipients;
+mod repository;
 mod setting;
 mod terminal;

@@ -1,12 +1,14 @@
-//! `list` and `envs`.
+//! `list`, `envs` and `textconv`: names without values.
 
 use std::fs;
 use std::io::{self, Write};
+use std::path::Path;
 
 use anyhow::{Context, Result};
 
 use super::Session;
 use crate::environment::{self, VaultFile};
+use crate::messages::tell;
 use crate::vault::Vault;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -55,6 +57,24 @@ pub fn environments() -> Result<()> {
         match vault {
             VaultFile::Default => writeln!(output, "(default)")?,
             VaultFile::Named(name) => writeln!(output, "{name}")?,
+        }
+    }
+    Ok(())
+}
+
+/// Called by git with a file that holds one version of a vault. A vault that cannot be opened is
+/// not an error, because git would stop the whole diff.
+pub fn textconv(session: &Session, file: &Path) -> Result<()> {
+    let mut output = io::stdout().lock();
+    match session.open_vault_at(file) {
+        Ok(vault) => {
+            for entry in vault.document.entries() {
+                writeln!(output, "{}", entry.name)?;
+            }
+        }
+        Err(error) => {
+            tell(format_args!("coffer-vault: {error:#}"));
+            writeln!(output, "(this vault cannot be opened here)")?;
         }
     }
     Ok(())

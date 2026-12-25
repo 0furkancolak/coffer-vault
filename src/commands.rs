@@ -2,6 +2,7 @@
 
 mod check;
 mod diff;
+mod doctor;
 mod edit;
 mod encrypt;
 mod keys;
@@ -18,7 +19,7 @@ use std::process::ExitCode;
 
 use anyhow::{Context, Result};
 
-use crate::cli::{Arguments, Command};
+use crate::cli::{self, Arguments, Command};
 use crate::environment::{self, EnvironmentName};
 use crate::identity::{self, Protection};
 use crate::keys::PrivateKey;
@@ -63,6 +64,9 @@ pub fn execute(arguments: Arguments) -> Result<ExitCode> {
         }
         Command::Check { example } => return check::check(&session, &example),
         Command::Diff { other } => return diff::diff(&session, &other),
+        Command::Doctor => return doctor::doctor(&session),
+        Command::Textconv { file } => list::textconv(&session, &file),
+        Command::Completions { shell } => cli::print_completions(shell),
         Command::Run(options) => run::run(&session, &options),
     }?;
     Ok(ExitCode::SUCCESS)
