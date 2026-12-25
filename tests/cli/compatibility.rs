@@ -1,4 +1,4 @@
-//! The fixtures were written by commit cf45b4a with a throwaway key and made-up values.
+//! The fixtures were written by commit d635732 with a throwaway key and made-up values.
 
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
