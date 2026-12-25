@@ -4,6 +4,9 @@ version = "0.1.0"
 edition = "2024"
 rust-version = "1.89"
 description = "Keeps .env files encrypted with age and hands them to a single process"
+license = "MIT"
+repository = "https://github.com/0furkancolak/coffer-vault"
+readme = "README.md"
 publish = false
 
 [dependencies]
