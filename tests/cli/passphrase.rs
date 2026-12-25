@@ -5,7 +5,7 @@ use std::os::unix::fs::PermissionsExt;
 use std::process::Command;
 
 use crate::project::*;
-use crate::terminal::{Session, detach_from_terminal, run_on_terminal};
+use crate::terminal::{Session, detach_from_terminal, press_keys, run_on_terminal};
 
 const PASSPHRASE: &str = "made up passphrase";
 const ASK: &str = "Passphrase for private key: ";
@@ -156,4 +156,18 @@ fn a_killed_or_failed_protect_keeps_the_key() {
     assert_refused(&project.shell_on_terminal(failed, &CHOOSE), "cannot write");
     assert_eq!(project.identity_bytes(), before);
     assert_eq!(project.value_of("TOKEN"), SECRET);
+}
+
+/// Whatever the prompt leaves unread would be shown and run by the shell.
+#[test]
+fn pasting_several_lines_as_a_passphrase_leaves_nothing_behind() {
+    let project = Project::new();
+    let mut command = project.prepare("sh");
+    let script = r#""$0" init --passphrase; echo "status=$?"; stty -echo; echo ready; read -r rest; echo "rest=$rest""#;
+    command.args(["-c", script, BINARY]);
+    let session = press_keys(command, &[("New passphrase: ", "pasted-1\rpasted-2\r"), ("ready", "end\n")]);
+    assert!(session.screen.contains("status=1"), "{}", session.screen);
+    assert!(session.screen.contains("more than one line"), "{}", session.screen);
+    assert!(session.screen.contains("rest=end"), "{}", session.screen);
+    assert!(!session.screen.contains("pasted-"), "{}", session.screen);
 }

@@ -1,3 +1,4 @@
+# Throwaway key for the tests. It protects nothing but made-up values.
 # created: 2026-12-25T00:09:29Z
 # public key: age189uy3kqtlcjfn4zuqgs28rm5vyxqusavqjfppx2e8ccmhacgp3eqk4z6wt
 AGE-SECRET-KEY-1D86KEHQXLAWZCHFHAD6TQLH5WZYE0DVCERZP8X2JRSZ0Y2Y9U7LQ24P2PY
