@@ -201,7 +201,8 @@ Yeni listede eksik kalan biri varsa komut hata verir. Birini bilerek çıkarmak 
 - Klasik `age1...` anahtarı kullanılabilir ama oluşturulmaz, bunun için `age-keygen` gerekir. age izin vermediği için klasik ve `age1pq` anahtarları aynı vault'ta birlikte bulunamaz. SSH ve eklenti anahtarları kullanılamaz.
 - Değerleri `$EDITOR` ile topluca düzenleme yoktur, çünkü bunun için diske açık metin yazmak gerekir.
 - `git diff` yalnızca adları gösterir, değeri değişen değişken fark olarak görünmez. Anahtar parolalıysa git her sürüm için parolayı yeniden sorar. Vault açılamıyorsa bunu söyleyen tek satır görünür.
-- `browse` içinde Enter değeri bitirir, çok satırlı değer yalnızca yapıştırılarak girilebilir. Program `kill` ile öldürülürse terminal bozuk kalabilir, `reset` düzeltir.
+- Gizli `set` istemi tek satır alır. Çok satırlı metin yapıştırılırsa hiçbir şey saklanmaz, kalan satırlar kabuğa düşmeden atılır ve hata verilir. Yapıştırmanın bittiği 0,1 saniyelik sessizlikten anlaşılır. Çok yavaş bir bağlantıda daha geç gelen satırlar yine kabuğa düşebilir. Çok satırlı değer için `--from-file` veya boru kullanılabilir.
+- `browse` içinde Enter değeri bitirir, çok satırlı değer yalnızca yapıştırılarak girilebilir. Satır sonları `\n` olarak saklanır, sondaki tek satır sonu atılır. Bu, terminalin yapıştırmayı ayrıca bildirmesine (bracketed paste) bağlıdır. Bildirmeyen terminalde ilk satır sonu Enter sayılır. Program `kill` ile öldürülürse terminal bozuk kalabilir, `reset` düzeltir.
 - `doctor` git geçmişinde açık `.env` bulursa haber verir ama geçmişi temizlemez. Sızmış değerlerin değiştirilmesi gerekir.
 - Değişkeni eski bir sürüm değiştirirse değişiklik zamanı güncellenmez.
 - `$DEGISKEN` genişletilmez, olduğu gibi kalır.
@@ -216,7 +217,7 @@ Yeni listede eksik kalan biri varsa komut hata verir. Birini bilerek çıkarmak 
 - Komutun ortamını aynı kullanıcının diğer süreçleri ve root okuyabilir. Komut da değişkenleri kendi alt süreçlerine aktarır.
 - age dosyayı kimin yazdığını kanıtlamaz. Açık anahtarınızı bilen ve dosyaya yazabilen biri vault'u kendi hazırladığıyla değiştirebilir. Özel anahtar dosyası siz parola koymadıkça açık durur.
 - İşlem tam yazma sırasında öldürülürse klasörde `.coffer-vault-*.tmp` adlı şifreli bir artık dosya kalabilir, silinmesi güvenlidir. Parolasız `init` öldürülürse anahtar klasöründeki artıkta henüz kullanılmamış anahtar açık durur, onun da silinmesi gerekir.
-- Açık metin en çok 1 MiB olabilir. İstemden tek satır girilebilir, çok satırlı değer stdin'den verilir ve sondaki tek satır sonu atılır.
+- Açık metin en çok 1 MiB olabilir. Dosyadan ve stdin'den okunan değerin sonundaki tek satır sonu atılır.
 
 ## Geliştirme
 

@@ -3,7 +3,7 @@
 use std::fs;
 
 use crate::project::*;
-use crate::terminal::run_on_terminal;
+use crate::terminal::{press_keys, run_on_terminal};
 
 const LINES: &str = "-----BEGIN MADE UP-----\nline 'two' \"$x\"\n-----END MADE UP-----";
 
@@ -45,6 +45,35 @@ fn set_asks_for_several_values_and_stores_them_together() {
     assert!(!session.screen.contains("second"));
     assert_eq!(stdout(&project.run(&["list"])), "TOKEN\nPORT\nUSER_NAME\nLAST\n");
     assert_eq!((project.value_of("TOKEN"), project.value_of("LAST")), ("second".into(), "third".into()));
+}
+
+/// Whatever `set` leaves unread is run by the shell as a command.
+#[test]
+fn pasting_several_lines_at_the_prompt_stores_nothing_and_leaves_nothing_behind() {
+    let project = Project::with_vault();
+    let before = project.vault_bytes();
+    let mut command = project.prepare("sh");
+    let script = r#""$0" set TOKEN --also PORT; echo "status=$?"; stty -echo; echo ready; read -r rest; echo "rest=$rest""#;
+    command.args(["-c", script, BINARY]);
+    let session =
+        press_keys(command, &[("Value for TOKEN: ", "pasted-1\rpasted-2\rpasted-3\r"), ("ready", "end\n")]);
+    assert!(session.screen.contains("status=1"), "{}", session.screen);
+    assert!(session.screen.contains("--from-file"), "{}", session.screen);
+    assert!(session.screen.contains("rest=end"), "{}", session.screen);
+    for line in ["pasted-1", "pasted-2", "pasted-3"] {
+        assert!(!session.screen.contains(line), "{}", session.screen);
+    }
+    assert_eq!(project.vault_bytes(), before);
+}
+
+#[test]
+fn a_final_line_break_in_pasted_text_is_accepted() {
+    let project = Project::with_vault();
+    let mut command = project.prepare(BINARY);
+    command.args(["set", "TOKEN"]);
+    let session = press_keys(command, &[("Value for TOKEN: ", "one\r\r")]);
+    assert!(session.status.success(), "{}", session.screen);
+    assert_eq!(project.value_of("TOKEN"), "one");
 }
 
 #[test]

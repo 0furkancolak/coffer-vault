@@ -1,0 +1,75 @@
+//! Keeps what was typed or pasted after a hidden prompt away from the screen and the shell.
+
+use std::fs::File;
+use std::io::{self, Read};
+use std::mem::MaybeUninit;
+use std::os::fd::AsRawFd;
+
+const TERMINAL: &str = "/dev/tty";
+/// How long the terminal has to stay silent before a paste counts as finished.
+const SILENCE_IN_TENTHS_OF_A_SECOND: libc::cc_t = 1;
+
+#[derive(PartialEq, Eq)]
+pub enum Leftover {
+    Nothing,
+    MoreText,
+}
+
+/// Turns the echo off until it is dropped. A prompt that restores the settings it found then
+/// leaves the echo off, so the rest of a paste cannot show up between the prompt and `discard_input`.
+pub struct SilentTerminal {
+    terminal: File,
+    original: libc::termios,
+}
+
+impl SilentTerminal {
+    pub fn open() -> io::Result<Self> {
+        let terminal = File::open(TERMINAL)?;
+        let original = settings_of(&terminal)?;
+        let mut silent = original;
+        silent.c_lflag &= !(libc::ECHO | libc::ECHONL | libc::ICANON | libc::ISIG);
+        silent.c_cc[libc::VMIN] = 0;
+        silent.c_cc[libc::VTIME] = SILENCE_IN_TENTHS_OF_A_SECOND;
+        apply(&terminal, libc::TCSANOW, &silent)?;
+        Ok(Self { terminal, original })
+    }
+
+    /// Reads and forgets everything that is waiting. Line breaks alone do not count as text.
+    pub fn discard_input(&mut self) -> io::Result<Leftover> {
+        let mut leftover = Leftover::Nothing;
+        let mut buffer = [0; 1024];
+        loop {
+            let length = self.terminal.read(&mut buffer)?;
+            if length == 0 {
+                return Ok(leftover);
+            }
+            if buffer[..length].iter().any(|byte| !matches!(byte, b'\r' | b'\n')) {
+                leftover = Leftover::MoreText;
+            }
+        }
+    }
+}
+
+impl Drop for SilentTerminal {
+    fn drop(&mut self) {
+        // There is no better reaction to a failure here than leaving the terminal as it is.
+        let _ = apply(&self.terminal, libc::TCSAFLUSH, &self.original);
+    }
+}
+
+fn settings_of(terminal: &File) -> io::Result<libc::termios> {
+    let mut settings = MaybeUninit::uninit();
+    // SAFETY: the pointer is valid for writes, and the settings are used only if they were filled in.
+    unsafe {
+        if libc::tcgetattr(terminal.as_raw_fd(), settings.as_mut_ptr()) == -1 {
+            return Err(io::Error::last_os_error());
+        }
+        Ok(settings.assume_init())
+    }
+}
+
+fn apply(terminal: &File, when: libc::c_int, settings: &libc::termios) -> io::Result<()> {
+    // SAFETY: the pointer refers to complete settings that outlive the call.
+    let result = unsafe { libc::tcsetattr(terminal.as_raw_fd(), when, settings) };
+    if result == -1 { Err(io::Error::last_os_error()) } else { Ok(()) }
+}

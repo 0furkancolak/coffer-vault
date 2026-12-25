@@ -11,6 +11,7 @@ mod prompt;
 mod random;
 mod source;
 mod storage;
+mod terminal;
 mod vault;
 
 use std::process::ExitCode;
