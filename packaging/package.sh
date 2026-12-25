@@ -33,6 +33,8 @@ make_app() {
     cp "$binary" "$contents/MacOS/$name"
 }
 
+# Panic messages name source files. Without this they would carry the home folder of whoever builds.
+export RUSTFLAGS="${RUSTFLAGS:-} --remap-path-prefix=$HOME=/build"
 cargo build --release --locked ${features[@]+"${features[@]}"}
 binary="${CARGO_TARGET_DIR:-target}/release/$name"
 
