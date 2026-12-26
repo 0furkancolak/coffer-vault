@@ -27,6 +27,8 @@ scoop bucket add 0furkancolak https://github.com/0furkancolak/scoop-bucket
 scoop install coffer-vault
 ```
 
+Kurulum dosyaları [son sürümün sayfasında](https://github.com/0furkancolak/coffer-vault/releases/latest): Windows için `-setup.exe`, Debian ve Ubuntu için `.deb`. Windows dosyası imzasız olduğu için ilk açılışta uyarı çıkar.
+
 **Paketten.** [Sürümler](https://github.com/0furkancolak/coffer-vault/releases) sayfasında Mac (Apple Silicon ve Intel) ve Windows (x86_64) için `.zip`, x86_64 Linux (glibc 2.35 veya yenisi) için `.tar.gz` bulunur. Paketi açıp içindeki programı `PATH` üzerindeki bir klasöre koyabilirsiniz:
 
 ```sh
@@ -272,4 +274,4 @@ Yayın adımları [docs/YAYIN.md](docs/YAYIN.md), değişiklikler [CHANGELOG.md]
 
 ## Lisans
 
-[MIT](LICENSE). Kullanılan kütüphanelerin lisansları [THIRD_PARTY_LICENSES.txt](THIRD_PARTY_LICENSES.txt) dosyasındadır.
+[Apache-2.0](LICENSE). Kullanılan kütüphanelerin lisansları [THIRD_PARTY_LICENSES.txt](THIRD_PARTY_LICENSES.txt) dosyasındadır.

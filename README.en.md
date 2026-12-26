@@ -25,6 +25,8 @@ scoop bucket add 0furkancolak https://github.com/0furkancolak/scoop-bucket
 scoop install coffer-vault
 ```
 
+Installers are on [the page of the latest release](https://github.com/0furkancolak/coffer-vault/releases/latest): `-setup.exe` for Windows, `.deb` for Debian and Ubuntu. The Windows file is not signed, so Windows warns when it is opened.
+
 Packages for Macs (Apple Silicon and Intel), Windows (x86_64) and x86_64 Linux (glibc 2.35 or newer) are on the [releases page](https://github.com/0furkancolak/coffer-vault/releases). Unpack one and put `coffer-vault` in a folder on your `PATH`:
 
 ```sh
@@ -79,4 +81,4 @@ The [Turkish README](README.md) has the complete list.
 
 ## License
 
-[MIT](LICENSE). The licenses of the libraries are in [THIRD_PARTY_LICENSES.txt](THIRD_PARTY_LICENSES.txt). Please report security problems as described in [SECURITY.md](SECURITY.md).
+[Apache-2.0](LICENSE). The licenses of the libraries are in [THIRD_PARTY_LICENSES.txt](THIRD_PARTY_LICENSES.txt). Please report security problems as described in [SECURITY.md](SECURITY.md).
