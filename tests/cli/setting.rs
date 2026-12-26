@@ -48,6 +48,7 @@ fn set_asks_for_several_values_and_stores_them_together() {
 }
 
 /// Whatever `set` leaves unread is run by the shell as a command.
+#[cfg(unix)]
 #[test]
 fn pasting_several_lines_at_the_prompt_stores_nothing_and_leaves_nothing_behind() {
     let project = Project::with_vault();
@@ -66,6 +67,7 @@ fn pasting_several_lines_at_the_prompt_stores_nothing_and_leaves_nothing_behind(
     assert_eq!(project.vault_bytes(), before);
 }
 
+#[cfg(unix)]
 #[test]
 fn ctrl_c_at_the_prompt_stores_nothing_and_restores_the_terminal() {
     let project = Project::with_vault();
@@ -94,7 +96,7 @@ fn a_final_line_break_in_pasted_text_is_accepted() {
 fn several_values_cannot_come_from_one_pipe() {
     let project = Project::with_vault();
     let before = project.vault_bytes();
-    let output = project.shell(r#"echo x | "$0" set TOKEN --also PORT"#);
+    let output = project.run_with_input(&["set", "TOKEN", "--also", "PORT"], "x\n");
     assert_failure_mentions(&output, "several values");
     assert_failure_mentions(&project.run(&["set", "TOKEN", "--also", SECRET]), "invalid variable name");
     assert_failure_mentions(&project.run(&["set", "TOKEN", "--also", "TOKEN"]), "twice");

@@ -52,22 +52,22 @@ fn diff_shows_names_and_whether_values_are_equal() {
 #[test]
 fn later_overlays_win() {
     let project = project_with_environments();
-    let show = ["run", "--overlay", "prod", "--", "sh", "-c", "echo $PORT $ONLY_PROD ${TOKEN:+token}"];
-    assert_eq!(stdout(&project.run(&show)), "80 p q token\n");
+    let probe = probe();
+    let show = ["run", "--overlay", "prod", "--", &probe, "show", "PORT", "ONLY_PROD", "TOKEN"];
+    assert_eq!(stdout(&project.run(&show)), format!("80 p q {SECRET}\n"));
 
     let reversed =
-        ["--env", "prod", "run", "--overlay", "./.env.age", "--", "sh", "-c", "echo $PORT $ONLY_PROD"];
+        ["--env", "prod", "run", "--overlay", "./.env.age", "--", &probe, "show", "PORT", "ONLY_PROD"];
     assert_eq!(stdout(&project.run(&reversed)), "8080 p q\n");
 
-    let only =
-        ["run", "--overlay", "prod", "--only", "ONLY_PROD", "--", "sh", "-c", "echo $ONLY_PROD ${PORT-none}"];
+    let only = ["run", "--overlay", "prod", "--only", "ONLY_PROD", "--", &probe, "show", "ONLY_PROD", "PORT"];
     assert_eq!(stdout(&project.run(&only)), "p q none\n");
 }
 
 #[test]
 fn a_missing_overlay_does_not_start_the_command() {
     let project = Project::with_vault();
-    let output = project.run(&["run", "--overlay", "prod", "--", "touch", "started"]);
+    let output = project.run(&["run", "--overlay", "prod", "--", &probe(), "create", "started"]);
     assert_failure_mentions(&output, "cannot read .env.prod.age");
     assert!(!project.path("started").exists());
 }
@@ -76,13 +76,14 @@ fn a_missing_overlay_does_not_start_the_command() {
 fn run_checks_required_names_first() {
     let project = Project::with_vault();
     assert_success(&project.run(&["set", "EMPTY", "--empty"]));
-    assert_success(&project.run(&["run", "--require", "TOKEN,PORT", "--", "true"]));
+    assert_success(&project.run(&["run", "--require", "TOKEN,PORT", "--", &probe(), "show"]));
     for (required, position) in [("TOKEN,MISSING", "2"), ("EMPTY", "1"), (SECRET, "1"), ("TOKEN,A,B", "2, 3")]
     {
-        let output = project.run(&["run", "--require", required, "--", "touch", "started"]);
+        let output = project.run(&["run", "--require", required, "--", &probe(), "create", "started"]);
         assert_failure_mentions(&output, &format!("--require are missing or empty: {position}"));
     }
-    let hidden = project.run(&["run", "--only", "PORT", "--require", "TOKEN", "--", "touch", "started"]);
+    let hidden =
+        project.run(&["run", "--only", "PORT", "--require", "TOKEN", "--", &probe(), "create", "started"]);
     assert_failure_mentions(&hidden, "missing or empty: 1");
     assert!(!project.path("started").exists());
 }

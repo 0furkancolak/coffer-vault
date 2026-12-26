@@ -69,7 +69,7 @@ pub fn execute(arguments: Arguments) -> Result<ExitCode> {
         Command::Doctor => return doctor::doctor(&session),
         Command::Textconv { file } => list::textconv(&session, &file),
         Command::Completions { shell } => cli::print_completions(shell),
-        Command::Run(options) => run::run(&session, &options),
+        Command::Run(options) => run::run(session, &options),
     }?;
     Ok(ExitCode::SUCCESS)
 }

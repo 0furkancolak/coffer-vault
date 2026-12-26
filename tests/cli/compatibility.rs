@@ -1,9 +1,9 @@
 //! The fixtures were written by commit d635732 with a throwaway key and made-up values.
 
 use std::fs;
-use std::os::unix::fs::PermissionsExt;
 
 use crate::project::*;
+use crate::system::make_private;
 
 const IDENTITY: &[u8] = include_bytes!("../fixtures/identity.txt");
 const VAULT: &[u8] = include_bytes!("../fixtures/vault.age");
@@ -12,7 +12,7 @@ const VAULT: &[u8] = include_bytes!("../fixtures/vault.age");
 fn vaults_from_earlier_versions_can_be_read_and_edited() {
     let project = Project::new();
     fs::write(project.path("identity.txt"), IDENTITY).unwrap();
-    fs::set_permissions(project.path("identity.txt"), fs::Permissions::from_mode(0o600)).unwrap();
+    make_private(&project.path("identity.txt"));
     fs::write(project.path(".env.age"), VAULT).unwrap();
 
     assert_eq!(project.value_of("TOKEN"), "demo value");

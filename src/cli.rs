@@ -115,7 +115,7 @@ pub enum Command {
     Textconv { file: PathBuf },
     /// Print a completion script
     Completions { shell: Shell },
-    /// Replace coffer-vault with a command that receives the variables
+    /// Start a command that receives the variables
     Run(RunArguments),
 }
 

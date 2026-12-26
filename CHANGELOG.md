@@ -1,6 +1,12 @@
 # Changelog
 
-## 0.1.0 (not released yet)
+## 0.1.1
+
+- The Mac package also runs on Macs with an Intel processor.
+- Package for Windows (x86_64). There `run` stays until the command ends, and the private key has to be readable by its owner only.
+- Installation with Homebrew and Scoop.
+
+## 0.1.0
 
 First version.
 

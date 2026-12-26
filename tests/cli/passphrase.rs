@@ -1,11 +1,13 @@
 //! A private key file protected with a passphrase.
 
 use std::fs;
-use std::os::unix::fs::PermissionsExt;
 use std::process::Command;
 
 use crate::project::*;
-use crate::terminal::{Session, detach_from_terminal, press_keys, run_on_terminal};
+use crate::system::assert_private;
+#[cfg(unix)]
+use crate::terminal::press_keys;
+use crate::terminal::{Session, detach_from_terminal, run_on_terminal};
 
 const PASSPHRASE: &str = "made up passphrase";
 const ASK: &str = "Passphrase for private key: ";
@@ -20,6 +22,7 @@ impl Project {
         run_on_terminal(command, answers)
     }
 
+    #[cfg(unix)]
     fn shell_on_terminal(&self, script: &str, answers: &[(&str, &str)]) -> Session {
         let mut command = self.prepare("sh");
         command.args(["-c", script, BINARY]);
@@ -64,7 +67,7 @@ fn init_can_protect_the_new_key() {
     assert!(created.stdout.starts_with("age1pq1"));
 
     let identity = project.path("identity.txt");
-    assert_eq!(fs::metadata(&identity).unwrap().permissions().mode() & 0o777, 0o600);
+    assert_private(&identity);
     assert!(!contains(&project.identity_bytes(), "AGE-SECRET-KEY"));
 
     let shown = project.on_terminal(&["public-key"], &[(ASK, PASSPHRASE)]);
@@ -76,27 +79,31 @@ fn init_can_protect_the_new_key() {
 fn an_existing_key_can_be_protected_and_still_opens_its_vault() {
     let project = Project::protected_with_vault();
     assert!(!contains(&project.identity_bytes(), "AGE-SECRET-KEY"));
-    let mode = fs::metadata(project.path("identity.txt")).unwrap().permissions().mode();
-    assert_eq!(mode & 0o777, 0o600);
+    assert_private(&project.path("identity.txt"));
     assert_eq!(project.file_names(), [".env.age", "identity.txt"]);
 
-    let read = project.on_terminal(&["run", "--", "printenv", "TOKEN"], &[(ASK, PASSPHRASE)]);
+    let read = project.on_terminal(&["run", "--", &probe(), "show", "TOKEN"], &[(ASK, PASSPHRASE)]);
     assert_finished(&read);
     assert_eq!(read.stdout, format!("{SECRET}\n"));
 }
 
+#[cfg(unix)]
 #[test]
-fn each_command_asks_once_and_piped_values_still_work() {
+fn piped_values_work_with_a_passphrase() {
     let project = Project::protected_with_vault();
     let set = project.shell_on_terminal(r#"echo piped | "$0" set TOKEN"#, &[(ASK, PASSPHRASE)]);
     assert_finished(&set);
+}
 
+#[test]
+fn each_command_asks_once() {
+    let project = Project::protected_with_vault();
     project.write_env("NEW=1");
     assert_finished(&project.on_terminal(&["merge", ".env"], &[(ASK, PASSPHRASE)]));
     project.write_env("REPLACED=1");
     let replaced = project.on_terminal(&["encrypt", "--force"], &[(ASK, PASSPHRASE)]);
     assert_finished(&replaced);
-    assert_eq!(replaced.screen.matches(ASK).count(), 1);
+    assert_eq!(replaced.screen.matches(ASK.trim_end()).count(), 1);
     assert_eq!(project.file_names(), [".env.age", "identity.txt"]);
 
     let listed = project.on_terminal(&["list"], &[(ASK, PASSPHRASE)]);
@@ -143,6 +150,7 @@ fn without_a_terminal_the_error_says_so() {
 }
 
 /// As in the tests for the vault, a file size limit of zero stops the write halfway.
+#[cfg(unix)]
 #[test]
 fn a_killed_or_failed_protect_keeps_the_key() {
     let project = Project::with_vault();
@@ -159,6 +167,7 @@ fn a_killed_or_failed_protect_keeps_the_key() {
 }
 
 /// Whatever the prompt leaves unread would be shown and run by the shell.
+#[cfg(unix)]
 #[test]
 fn pasting_several_lines_as_a_passphrase_leaves_nothing_behind() {
     let project = Project::new();

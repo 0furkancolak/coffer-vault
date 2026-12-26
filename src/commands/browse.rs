@@ -1,5 +1,7 @@
 //! `browse`: a full-screen list of names. Values are never drawn, not even while typing.
 
+#[cfg(windows)]
+mod pasted;
 mod state;
 #[cfg(test)]
 mod tests;
@@ -9,9 +11,15 @@ use std::io::{self, IsTerminal};
 
 use anyhow::{Context, Result, ensure};
 use ratatui::DefaultTerminal;
-use ratatui::crossterm::event::{self, DisableBracketedPaste, EnableBracketedPaste, Event, KeyEventKind};
-use ratatui::crossterm::execute;
+use ratatui::crossterm::event::{Event, KeyEventKind};
+#[cfg(unix)]
+use ratatui::crossterm::{
+    event::{self, DisableBracketedPaste, EnableBracketedPaste},
+    execute,
+};
 
+#[cfg(windows)]
+use self::pasted::Events;
 use self::state::{Browser, Request, Variable};
 use super::{Session, edit};
 
@@ -21,10 +29,8 @@ pub fn browse(session: &Session) -> Result<()> {
     let browser = Browser::new(session.vault.display().to_string(), load_variables(session)?);
 
     let mut terminal = ratatui::try_init().context("cannot start the full-screen view")?;
-    // Without this a pasted line break would count as Enter and cut the value short.
-    let paste = execute!(io::stdout(), EnableBracketedPaste);
-    let result = paste.map_err(Into::into).and_then(|()| handle_events(session, browser, &mut terminal));
-    let paste_restored = execute!(io::stdout(), DisableBracketedPaste);
+    let result = Events::open().and_then(|events| handle_events(session, browser, &mut terminal, events));
+    let paste_restored = Events::close();
     let screen_restored = ratatui::try_restore();
     result?;
     paste_restored.and(screen_restored).context("cannot restore the terminal")
@@ -36,10 +42,36 @@ fn load_variables(session: &Session) -> Result<Vec<Variable>> {
     Ok(vault.document.entries().iter().map(|entry| to_variable(&entry.name)).collect())
 }
 
-fn handle_events(session: &Session, mut browser: Browser, terminal: &mut DefaultTerminal) -> Result<()> {
+/// Keys and pasted text of a terminal that marks what was pasted.
+#[cfg(unix)]
+struct Events;
+
+#[cfg(unix)]
+impl Events {
+    /// Without this a pasted line break would count as Enter and cut the value short.
+    fn open() -> Result<Self> {
+        execute!(io::stdout(), EnableBracketedPaste)?;
+        Ok(Self)
+    }
+
+    fn next(&mut self) -> io::Result<Event> {
+        event::read()
+    }
+
+    fn close() -> io::Result<()> {
+        execute!(io::stdout(), DisableBracketedPaste)
+    }
+}
+
+fn handle_events(
+    session: &Session,
+    mut browser: Browser,
+    terminal: &mut DefaultTerminal,
+    mut events: Events,
+) -> Result<()> {
     loop {
         terminal.draw(|frame| view::draw(frame, &browser))?;
-        let request = match event::read()? {
+        let request = match events.next()? {
             Event::Key(key) if key.kind == KeyEventKind::Press => browser.press(key),
             Event::Paste(text) => {
                 browser.paste(&text);

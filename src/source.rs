@@ -7,7 +7,6 @@
 mod tests;
 
 use std::fs::{self, File};
-use std::os::unix::fs::MetadataExt;
 use std::path::Path;
 
 use anyhow::{Context, Result, ensure};
@@ -18,13 +17,6 @@ use crate::vault::MAX_PLAINTEXT_BYTES;
 /// Callers add which file it is, without its path.
 pub fn read(path: &Path) -> Result<Vec<u8>> {
     storage::read_limited(File::open(path)?, MAX_PLAINTEXT_BYTES)
-}
-
-pub fn is_same_file(first: &Path, second: &Path) -> bool {
-    match (fs::metadata(first), fs::metadata(second)) {
-        (Ok(first), Ok(second)) => (first.dev(), first.ino()) == (second.dev(), second.ino()),
-        _ => false,
-    }
 }
 
 /// Deleting a link would leave the plaintext behind it, and a pipe or device must not be deleted.

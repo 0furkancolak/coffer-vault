@@ -125,6 +125,10 @@ fn to_value(bytes: Vec<u8>) -> Result<String> {
     let mut value = String::from_utf8(bytes).ok().context("value is not valid UTF-8")?;
     if value.ends_with('\n') {
         value.pop();
+        // The programs of Windows end a line with both characters.
+        if cfg!(windows) && value.ends_with('\r') {
+            value.pop();
+        }
     }
     ensure_not_empty(value)
 }

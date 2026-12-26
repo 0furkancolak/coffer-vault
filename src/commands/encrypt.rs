@@ -12,7 +12,7 @@ use crate::keys::PublicKey;
 use crate::messages::tell;
 use crate::storage::{self, Existing, LOCK_TIMEOUT};
 use crate::vault::{self, Vault};
-use crate::{keys, source};
+use crate::{keys, platform, source};
 
 const USE_FORCE: &str = "and was not changed; use --force to replace it";
 
@@ -54,7 +54,7 @@ pub fn encrypt(session: &Session, options: &EncryptArguments) -> Result<()> {
 
 pub fn ensure_usable_source(session: &Session, source: &Path, keep_source: bool) -> Result<()> {
     ensure!(
-        !source::is_same_file(source, &session.vault),
+        !platform::is_same_file(source, &session.vault),
         "source and vault are the same file: {}",
         session.vault.display()
     );

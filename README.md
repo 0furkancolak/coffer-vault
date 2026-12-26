@@ -14,17 +14,30 @@
 
 ## Kurulum
 
-**Paketten.** [Sürümler](https://github.com/0furkancolak/coffer-vault/releases) sayfasında Apple Silicon Mac ve x86_64 Linux (glibc 2.35 veya yenisi) için paket bulunur. Paketi açıp içindeki programı `PATH` üzerindeki bir klasöre koyabilirsiniz:
+**macOS ve Linux**, [Homebrew](https://brew.sh) ile. Mac paketi Apple Silicon ve Intel işlemcide çalışır:
 
 ```sh
-tar xzf coffer-vault-0.1.0-x86_64-unknown-linux-gnu.tar.gz    # Mac'te: unzip coffer-vault-0.1.0-aarch64-apple-darwin.zip
-sudo mkdir -p /usr/local/bin    # yeni bir Mac'te bu klasör olmayabilir
-sudo install coffer-vault-0.1.0-*/coffer-vault /usr/local/bin/
+brew install 0furkancolak/tap/coffer-vault
 ```
 
-Paketin bozulmadığı, aynı sayfadaki `SHA256SUMS` dosyasıyla denetlenebilir. macOS, Apple imzası olmayan bir paketi ilk açılışta engeller. Pakete güveniyorsanız bu engel `xattr -d com.apple.quarantine /usr/local/bin/coffer-vault` ile kaldırılabilir (denenmedi).
+**Windows**, [Scoop](https://scoop.sh) ile:
 
-**Kaynaktan.** Rust 1.89 veya daha yenisi gerekir. Intel Mac ve diğer Linux mimarileri için bu yol kullanılabilir:
+```powershell
+scoop bucket add 0furkancolak https://github.com/0furkancolak/scoop-bucket
+scoop install coffer-vault
+```
+
+**Paketten.** [Sürümler](https://github.com/0furkancolak/coffer-vault/releases) sayfasında Mac (Apple Silicon ve Intel) ve Windows (x86_64) için `.zip`, x86_64 Linux (glibc 2.35 veya yenisi) için `.tar.gz` bulunur. Paketi açıp içindeki programı `PATH` üzerindeki bir klasöre koyabilirsiniz:
+
+```sh
+tar xzf coffer-vault-*-x86_64-unknown-linux-gnu.tar.gz    # Mac'te: unzip coffer-vault-*-apple-darwin.zip
+sudo mkdir -p /usr/local/bin    # yeni bir Mac'te bu klasör olmayabilir
+sudo install coffer-vault-*/coffer-vault /usr/local/bin/
+```
+
+Paketin bozulmadığı, aynı sayfadaki `SHA256SUMS` dosyasıyla denetlenebilir. Mac paketi imzalı ve Apple onaylıdır. Windows paketi imzasızdır; elle indirilirse Windows ilk açılışta uyarır.
+
+**Kaynaktan.** Rust 1.89 veya daha yenisi gerekir. Diğer Linux mimarileri için bu yol kullanılabilir:
 
 ```sh
 cargo install --locked --git https://github.com/0furkancolak/coffer-vault
@@ -62,7 +75,7 @@ $ coffer-vault run -- sh -c 'echo $PORT'
 
 | Komut | İş |
 | --- | --- |
-| `init` | Özel anahtar dosyası oluşturur (izin 0600), açık anahtarı yazdırır. Var olan anahtarın üzerine yazmaz. |
+| `init` | Özel anahtar dosyası oluşturur (izin 0600, Windows'ta yalnızca size erişim), açık anahtarı yazdırır. Var olan anahtarın üzerine yazmaz. |
 | `init --passphrase` | Aynısını yapar, dosyayı terminalden sorulan parolayla korur. |
 | `protect` | Var olan anahtar dosyasına parola koyar veya parolasını değiştirir. |
 | `public-key` | Açık anahtarı yazdırır. |
@@ -196,7 +209,7 @@ Yeni listede eksik kalan biri varsa komut hata verir. Birini bilerek çıkarmak 
 
 **Rastgele değer.** `generate` işletim sisteminin rastgele sayı üretecini kullanır ve her karakteri eşit olasılıkla seçer.
 
-**Yazma.** Yeni içerik aynı klasörde geçici dosyaya yazılır, diske işlenir ve eskisinin yerine taşınır. İşlem yarıda kesilirse eski vault olduğu gibi kalır. Geçici dosyada da yalnızca şifreli metin bulunur. Yeni vault 0600 izniyle oluşur, var olan vault'un izinleri düzenlemede korunur. Eşzamanlı düzenlemeler klasör kilidiyle sıraya girer, kilit 10 saniyede alınamazsa hata verilir.
+**Yazma.** Yeni içerik aynı klasörde geçici dosyaya yazılır, diske işlenir ve eskisinin yerine taşınır. İşlem yarıda kesilirse eski vault olduğu gibi kalır. Geçici dosyada da yalnızca şifreli metin bulunur. Yeni vault 0600 izniyle oluşur, Windows'ta erişim listesinde yalnızca siz olursunuz. Var olan vault'un izinleri düzenlemede korunur. Eşzamanlı düzenlemeler klasör kilidiyle sıraya girer (Windows'ta iş bitince silinen `.coffer-vault.lock` dosyasıyla), kilit 10 saniyede alınamazsa hata verilir.
 
 **Açık dosyanın silinmesi.** `encrypt`, `.env` dosyasını silmeden önce şifreli metni sizin anahtarınızla açar ve içeriğin aynı olduğunu doğrular. Açamıyorsa hiçbir şeyi değiştirmez. Kaynak, kilit alındıktan sonra okunur ve silinmeden hemen önce yeniden karşılaştırılır. Arada değiştiyse silinmez ve hata verilir.
 
@@ -205,6 +218,8 @@ Yeni listede eksik kalan biri varsa komut hata verir. Birini bilerek çıkarmak 
 **Parola.** Anahtar dosyası age'in kendi parola biçimiyle (scrypt) şifrelenir, `age` komutu da bu dosyayı kullanabilir (age 1.3.2 ile denendi). `protect`, eski dosyanın yerine yazmadan önce yeni dosyanın aynı parolayla açıldığını doğrular.
 
 **`run`.** coffer-vault kendini komutla değiştirir (`exec`). Arada bekleyen ikinci bir süreç kalmaz, sinyaller ve çıkış kodu doğrudan komuta aittir. Komut bulunamazsa 127, çalıştırılamazsa 126 döner. Aynı adlı değişken ortamda da varsa vault'taki değer geçerli olur. `--only` yalnızca vault'tan verilenleri sınırlar, kabuğunuzda zaten tanımlı olan değişkenleri kaldırmaz. Listede vault'ta olmayan bir ad varsa komut başlatılmaz.
+
+Windows'ta bir süreç başka bir komuta dönüşemez. Orada coffer-vault komut bitene kadar bekler ve çıkış kodunu aktarır. Ctrl+C komuta gider, coffer-vault kapatılırsa komut da kapanır. Beklerken anahtarı ve değerleri tutmaz: geri verdiği belleğin üzerine sıfır yazar. `npm` gibi `.cmd` dosyaları da adıyla bulunur.
 
 **Değerlerin gizliliği.** Değer hiçbir komutta argüman olarak alınmaz. Hata iletileri satır numarasını ve sorunun türünü söyler, satırın içeriğini tekrarlamaz. Fazladan argüman, geçersiz ad veya var olmayan kaynak dosya hatasında yazdığınız metin gösterilmez. `--file` ve `--identity` ile verilen yollar, `--env` ve `--overlay` ile verilen adlar ise hata iletilerinde görünür.
 
@@ -217,7 +232,12 @@ Yeni listede eksik kalan biri varsa komut hata verir. Birini bilerek çıkarmak 
 
 ## Sınırlar
 
-- Linux'ta geliştirildi. macOS 27.3, Apple M4 üzerinde testler ve buradaki komutların çoğu çalıştırıldı, gizli istemler ve `browse` sözde terminalde (pseudo terminal) denendi. macOS'ta denenmeyenler: hazır paketten kurulum, çekirdek dökümü, elektrik kesilirken yazma. macOS'a özgü kod yoktur, Keychain kullanılmaz. Windows desteklenmez.
+- Linux'ta geliştirildi. macOS 27.3, Apple M4 üzerinde testler ve buradaki komutların çoğu çalıştırıldı, gizli istemler ve `browse` sözde terminalde (pseudo terminal) denendi. macOS'ta denenmeyenler: hazır paketten kurulum, çekirdek dökümü, elektrik kesilirken yazma. macOS'a özgü kod yoktur, Keychain kullanılmaz. Mac paketinin Intel bölümü Rosetta ile denendi, gerçek bir Intel Mac'te denenmedi.
+- **Windows'ta elle kullanılmadı.** Testler GitHub'ın Windows Server 2022 makinesinde koşar, gizli istemler ve `browse` orada sözde konsolda (pseudo console) denenir. Elektrik kesilirken yazma denenmedi.
+- Windows'ta anahtar dosyasını sizden başkası açabiliyorsa program onu kullanmaz ve düzeltecek `icacls` komutunu yazar. SYSTEM ve Administrators sayılmaz, çünkü onlar zaten her dosyayı okuyabilir. FAT ve exFAT diskler erişim listesi tutmaz, anahtar orada kullanılamaz.
+- Windows ortam değişkenlerinde büyük ve küçük harfi ayırmaz. Adları yalnızca bununla ayrılan iki değişkenden biri komuta ulaşır.
+- Windows konsolu neyin yapıştırıldığını söylemez. `browse`, art arda çok hızlı gelen tuşları yapıştırma sayar. Uzak masaüstü gibi yavaş bir bağlantıda bu yanılabilir, çok satırlı değer için `--from-file` daha güvenlidir.
+- Windows için PowerShell tamamlama betiği yoktur.
 - macOS'ta exFAT biçimli diskte `init` ve `encrypt` yeni dosya oluşturamaz, "Operation not supported" hatası verir ve `.env` yerinde kalır. Var olan vault orada düzenlenebilir. exFAT dosya izinlerini de tutmaz, bu yüzden APFS önerilir.
 - Klasik `age1...` anahtarı kullanılabilir ama oluşturulmaz, bunun için `age-keygen` gerekir. age izin vermediği için klasik ve `age1pq` anahtarları aynı vault'ta birlikte bulunamaz. SSH ve eklenti anahtarları kullanılamaz.
 - Değerleri `$EDITOR` ile topluca düzenleme yoktur, çünkü bunun için diske açık metin yazmak gerekir.
@@ -234,7 +254,7 @@ Yeni listede eksik kalan biri varsa komut hata verir. Birini bilerek çıkarmak 
 - `rekey` veya `remove-recipient` ile çıkarılan kişi, vault'un elindeki eski kopyalarını açmaya devam eder. Gizli değerlerin de değiştirilmesi gerekir.
 - `protect` eski, korumasız dosyanın disk bloklarının üzerine yazmaz. Yedekteki eski kopyalar da korumasız kalır.
 - Parolayı kaldıran bir komut yoktur, `age -d` ile açılabilir.
-- Değerler ve parola bellekte silinmez. Takas alanına veya çekirdek dökümüne düşebilir.
+- macOS ve Linux'ta değerler ve parola bellekte silinmez. Windows'ta program kendi belleğini temizler, yığındaki (stack) kopyalar ve komutu başlatırken Windows'un aldığı ortam kopyası kalabilir. Bellek takas alanına veya çekirdek dökümüne düşebilir.
 - Komutun ortamını aynı kullanıcının diğer süreçleri ve root okuyabilir. Komut da değişkenleri kendi alt süreçlerine aktarır.
 - age dosyayı kimin yazdığını kanıtlamaz. Açık anahtarınızı bilen ve dosyaya yazabilen biri vault'u kendi hazırladığıyla değiştirebilir. Özel anahtar dosyası siz parola koymadıkça açık durur.
 - İşlem tam yazma sırasında öldürülürse klasörde `.coffer-vault-*.tmp` adlı şifreli bir artık dosya kalabilir, silinmesi güvenlidir. Parolasız `init` öldürülürse anahtar klasöründeki artıkta henüz kullanılmamış anahtar açık durur, onun da silinmesi gerekir.

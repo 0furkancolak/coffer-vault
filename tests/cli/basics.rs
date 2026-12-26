@@ -1,13 +1,10 @@
-use std::fs::{self, File, OpenOptions};
+use std::fs::{self, OpenOptions};
 use std::io::Write;
-use std::os::unix::fs::{PermissionsExt, symlink};
-use std::os::unix::process::ExitStatusExt;
 use std::process::{Command, Stdio};
 use std::time::Duration;
 
 use crate::project::*;
-
-const SIGTERM: i32 = 15;
+use crate::system::{assert_private, lock_directory, permissions_of, share_with_everybody, symlink};
 
 #[test]
 fn init_creates_a_private_file_and_prints_the_public_key() {
@@ -19,7 +16,7 @@ fn init_creates_a_private_file_and_prints_the_public_key() {
     assert_success(&output);
     assert!(stdout(&output).starts_with("age1pq1"));
     assert!(!stderr(&output).contains("AGE-SECRET-KEY"));
-    assert_eq!(fs::metadata(&identity).unwrap().permissions().mode() & 0o777, 0o600);
+    assert_private(&identity);
 
     let before = fs::read(&identity).unwrap();
     let repeated = create();
@@ -156,12 +153,12 @@ fn damaged_vault_and_wrong_key_fail_cleanly() {
 #[test]
 fn run_passes_arguments_input_and_exit_code() {
     let project = Project::with_vault();
-    let script = r#"echo typed | "$0" run -- sh -c 'cat; echo "$1:$PORT"; exit 7' sh --flag"#;
-    let output = project.shell(script);
+    let output = project.run_with_input(&["run", "--", &probe(), "echo-input", "--flag"], "typed\n");
     assert_eq!(output.status.code(), Some(7));
     assert_eq!(stdout(&output), "typed\n--flag:8080\n");
 }
 
+#[cfg(unix)]
 #[test]
 fn run_leaves_no_second_process_behind() {
     let project = Project::with_vault();
@@ -172,8 +169,12 @@ fn run_leaves_no_second_process_behind() {
     assert_eq!(stdout(&output).trim(), pid.to_string());
 }
 
+#[cfg(unix)]
 #[test]
 fn run_lets_signals_reach_the_command() {
+    use std::os::unix::process::ExitStatusExt;
+
+    const SIGTERM: i32 = 15;
     let project = Project::with_vault();
     let output = project.run(&["run", "--", "sh", "-c", "kill -TERM $$; sleep 30"]);
     assert_eq!(output.status.signal(), Some(SIGTERM));
@@ -189,6 +190,7 @@ fn run_reports_commands_that_cannot_start() {
 }
 
 /// A file size limit of zero stops the program in the middle of writing the new version.
+#[cfg(unix)]
 #[test]
 fn killed_or_failed_write_keeps_the_previous_version() {
     let project = Project::with_vault();
@@ -220,6 +222,19 @@ fn simultaneous_edits_are_all_kept() {
 fn empty_source_never_replaces_a_vault() {
     let project = Project::with_vault();
     let before = project.vault_bytes();
+    for contents in ["", "# only a comment\n"] {
+        project.write_env(contents);
+        let output = project.run(&["encrypt", "--keep-source", "--force", "--drop-recipients"]);
+        assert_failure_mentions(&output, "no variables");
+        assert_eq!(project.vault_bytes(), before);
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn empty_pipe_never_replaces_a_vault() {
+    let project = Project::with_vault();
+    let before = project.vault_bytes();
     for script in [
         r#"false | "$0" encrypt /dev/stdin --keep-source --force"#,
         r##"echo "# only a comment" | "$0" encrypt /dev/stdin --keep-source --force --drop-recipients"##,
@@ -233,13 +248,12 @@ fn empty_source_never_replaces_a_vault() {
 fn source_edited_while_waiting_for_the_lock_is_included() {
     let project = Project::new();
     project.write_env("A=1\n");
-    let lock = File::open(project.directory.path()).unwrap();
-    lock.lock().unwrap();
+    let lock = lock_directory(project.directory.path());
     let child = project.prepare(BINARY).arg("encrypt").stderr(Stdio::piped()).spawn().unwrap();
     std::thread::sleep(Duration::from_millis(300));
     let mut source = OpenOptions::new().append(true).open(project.path(".env")).unwrap();
     source.write_all(b"NEW=2\n").unwrap();
-    lock.unlock().unwrap();
+    drop(lock);
 
     assert_success(&child.wait_with_output().unwrap());
     assert_eq!(stdout(&project.run(&["list"])), "A\nNEW\n");
@@ -248,7 +262,7 @@ fn source_edited_while_waiting_for_the_lock_is_included() {
 #[test]
 fn empty_value_needs_an_explicit_flag() {
     let project = Project::with_vault();
-    assert_failure_mentions(&project.shell(r#"false | "$0" set TOKEN"#), "--empty");
+    assert_failure_mentions(&project.set("TOKEN", ""), "--empty");
     assert_eq!(project.value_of("TOKEN"), SECRET);
     assert_success(&project.run(&["set", "TOKEN", "--empty"]));
     assert_eq!(project.value_of("TOKEN"), "");
@@ -297,14 +311,14 @@ fn rekey_changes_who_can_open_the_vault() {
 fn edits_keep_the_permissions_of_the_vault() {
     let project = Project::with_vault();
     let vault = project.path(".env.age");
-    let mode = || fs::metadata(&vault).unwrap().permissions().mode() & 0o777;
-    assert_eq!(mode(), 0o600);
+    assert_private(&vault);
 
-    fs::set_permissions(&vault, fs::Permissions::from_mode(0o644)).unwrap();
+    share_with_everybody(&vault);
+    let shared = permissions_of(&vault);
     assert_success(&project.set("TOKEN", "x"));
-    assert_eq!(mode(), 0o644);
+    assert_eq!(permissions_of(&vault), shared);
     assert_success(&project.run(&["rekey", "-r", &public_key(&project)]));
-    assert_eq!(mode(), 0o644);
+    assert_eq!(permissions_of(&vault), shared);
 }
 
 #[test]

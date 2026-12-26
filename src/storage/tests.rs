@@ -1,5 +1,3 @@
-use std::os::unix::fs::PermissionsExt;
-
 use super::*;
 
 #[test]
@@ -21,8 +19,11 @@ fn failed_write_leaves_no_temporary_file() {
     assert_eq!(fs::read_dir(directory.path()).unwrap().count(), 1);
 }
 
+#[cfg(unix)]
 #[test]
 fn new_files_are_private_and_replaced_files_keep_their_mode() {
+    use std::os::unix::fs::PermissionsExt;
+
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("vault");
     let mode = || fs::metadata(&path).unwrap().permissions().mode() & 0o777;
@@ -39,7 +40,10 @@ fn writing_through_a_link_keeps_the_link() {
     let directory = tempfile::tempdir().unwrap();
     let (path, link) = (directory.path().join("vault"), directory.path().join("link"));
     fs::write(&path, "old").unwrap();
+    #[cfg(unix)]
     std::os::unix::fs::symlink(&path, &link).unwrap();
+    #[cfg(windows)]
+    std::os::windows::fs::symlink_file(&path, &link).unwrap();
 
     write_atomically(&link, b"new", Existing::Replace).unwrap();
     assert!(fs::symlink_metadata(&link).unwrap().is_symlink());

@@ -53,8 +53,7 @@ fn unset_and_rename_refuse_impossible_changes() {
 #[test]
 fn run_only_passes_the_selected_variables() {
     let project = commented_project();
-    let output =
-        project.run(&["run", "--only", "A,C", "--", "sh", "-c", "echo ${A-none} ${B-none} ${C-none}"]);
+    let output = project.run(&["run", "--only", "A,C", "--", &probe(), "show", "A", "B", "C"]);
     assert_success(&output);
     assert_eq!(stdout(&output), "1 none 3\n");
 }
@@ -63,12 +62,12 @@ fn run_only_passes_the_selected_variables() {
 fn run_only_with_an_unknown_name_does_not_start_the_command() {
     let project = Project::with_vault();
     for only in ["TOKEN,MISSING", "", "TOKEN,"] {
-        let output = project.run(&["run", "--only", only, "--", "touch", "started"]);
+        let output = project.run(&["run", "--only", only, "--", &probe(), "create", "started"]);
         assert!(!output.status.success());
         assert_hides_secret(&output);
     }
     let misplaced = format!("TOKEN,{SECRET}");
-    let output = project.run(&["run", "--only", &misplaced, "--", "touch", "started"]);
+    let output = project.run(&["run", "--only", &misplaced, "--", &probe(), "create", "started"]);
     assert_failure_mentions(&output, "name 2 of --only");
     assert!(fs::metadata(project.path("started")).is_err());
 }

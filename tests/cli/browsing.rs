@@ -4,8 +4,11 @@ use crate::project::*;
 use crate::terminal::{Session, press_keys};
 
 /// How a terminal marks pasted text.
+#[cfg(unix)]
 const PASTE_START: &str = "\x1b[200~";
+#[cfg(unix)]
 const PASTE_END: &str = "\x1b[201~";
+#[cfg(unix)]
 const LEAVE_ALTERNATE_SCREEN: &str = "\x1b[?1049l";
 
 /// Only changed cells are drawn, so the texts to wait for must differ from what was there before.
@@ -16,6 +19,7 @@ fn browse(project: &Project, steps: &[(&str, &str)]) -> Session {
     press_keys(command, steps)
 }
 
+#[cfg(unix)]
 #[test]
 fn variables_can_be_changed_without_showing_values() {
     let project = Project::with_vault();
@@ -36,7 +40,7 @@ fn a_variable_is_removed_only_after_confirmation() {
     let project = Project::with_vault();
     let session = browse(
         &project,
-        &[("TOKEN", "d"), ("Remove TOKEN?", "n"), ("cancelled", "d"), ("Remove TOKEN?", "yq")],
+        &[("TOKEN", "d"), ("Remove TOKEN?", "n"), ("cancelled", "d"), ("Remove TOKEN?", "y"), ("", "q")],
     );
     assert!(session.status.success(), "{}", session.screen);
     assert_eq!(stdout(&project.run(&["list"])), "PORT\n");

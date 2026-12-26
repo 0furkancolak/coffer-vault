@@ -6,7 +6,7 @@ fn created_identity_is_private_and_loadable() {
     let path = directory.path().join("nested/identity.txt");
     let recipient = create(&path, Protection::None).unwrap();
 
-    assert_eq!(fs::metadata(&path).unwrap().permissions().mode() & 0o777, 0o600);
+    assert!(platform::is_private(&File::open(&path).unwrap()).unwrap());
     assert_eq!(load(&path).ok().unwrap().to_public().unwrap().to_string(), recipient.to_string());
 }
 
@@ -21,8 +21,11 @@ fn existing_identity_is_never_replaced() {
     assert_eq!(fs::read(&path).unwrap(), before);
 }
 
+#[cfg(unix)]
 #[test]
 fn identity_readable_by_others_is_refused() {
+    use std::os::unix::fs::PermissionsExt;
+
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("identity.txt");
     create(&path, Protection::None).unwrap();

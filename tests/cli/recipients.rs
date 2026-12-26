@@ -1,9 +1,9 @@
 //! Who can open a vault, with post-quantum and with classic age keys.
 
 use std::fs;
-use std::os::unix::fs::PermissionsExt;
 
 use crate::project::*;
+use crate::system::make_private;
 
 /// Throwaway keys made with `age-keygen` for these tests.
 const CLASSIC_IDENTITY: &str = include_str!("../fixtures/classic-identity.txt");
@@ -13,7 +13,7 @@ fn classic_project(identity: &str) -> Project {
     let project = Project { directory: tempfile::tempdir().unwrap() };
     let path = project.path("identity.txt");
     fs::write(&path, identity).unwrap();
-    fs::set_permissions(&path, fs::Permissions::from_mode(0o600)).unwrap();
+    make_private(&path);
     project
 }
 

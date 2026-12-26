@@ -7,6 +7,7 @@ mod identity;
 mod keys;
 mod launch;
 mod messages;
+mod platform;
 mod prompt;
 mod random;
 mod source;
@@ -15,6 +16,10 @@ mod terminal;
 mod vault;
 
 use std::process::ExitCode;
+
+#[cfg(windows)]
+#[global_allocator]
+static ALLOCATOR: platform::ClearingAllocator = platform::ClearingAllocator;
 
 fn main() -> ExitCode {
     let arguments = match cli::parse() {

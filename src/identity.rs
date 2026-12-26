@@ -5,24 +5,23 @@ mod lock;
 mod tests;
 
 use std::fs::{self, File};
-use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
 use age::secrecy::ExposeSecret;
 use anyhow::{Context, Result, bail, ensure};
 
 use crate::keys::{self, PrivateKey, PublicKey};
+use crate::platform::{self, MAKE_PRIVATE};
 use crate::prompt;
 use crate::storage::{self, Existing};
 
-const DEFAULT_LOCATION: &str = ".config/coffer-vault/identity.txt";
+const DEFAULT_LOCATION: [&str; 3] = [".config", "coffer-vault", "identity.txt"];
 const KEY_KEPT: &str = "and was not changed; it holds your current private key";
 const MAX_IDENTITY_FILE_BYTES: u64 = 64 * 1024;
-const GROUP_AND_OTHERS: u32 = 0o077;
 
 pub fn default_path() -> Result<PathBuf> {
     let home = std::env::home_dir().context("home directory is unknown, use --identity")?;
-    Ok(home.join(DEFAULT_LOCATION))
+    Ok(DEFAULT_LOCATION.iter().fold(home, |path, part| path.join(part)))
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -73,10 +72,9 @@ fn read_unlocked(path: &Path) -> Result<Vec<u8>> {
 fn read_private_file(path: &Path) -> Result<Vec<u8>> {
     let file = File::open(path)
         .with_context(|| format!("cannot open private key {} (see 'coffer-vault init')", path.display()))?;
-    let mode = file.metadata()?.permissions().mode();
     ensure!(
-        mode & GROUP_AND_OTHERS == 0,
-        "private key {} is accessible to other users, run: chmod 600",
+        platform::is_private(&file)?,
+        "private key {} is accessible to other users, run: {MAKE_PRIVATE}",
         path.display()
     );
     storage::read_limited(file, MAX_IDENTITY_FILE_BYTES)

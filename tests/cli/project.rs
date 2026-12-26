@@ -1,6 +1,6 @@
 use std::fs;
 use std::io::Write;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 
 use tempfile::TempDir;
@@ -8,9 +8,18 @@ use tempfile::TempDir;
 pub const BINARY: &str = env!("CARGO_BIN_EXE_coffer-vault");
 pub const SECRET: &str = "s3cret-value";
 /// How a shell reports SIGXFSZ (25).
+#[cfg(unix)]
 pub const KILLED_BY_SIZE_LIMIT: i32 = 128 + 25;
 /// How a shell reports SIGINT (2).
+#[cfg(unix)]
 pub const KILLED_BY_INTERRUPT: i32 = 128 + 2;
+
+/// The program in `examples/probe.rs`. Cargo puts it next to the tested one.
+pub fn probe() -> String {
+    let file_name = format!("probe{}", std::env::consts::EXE_SUFFIX);
+    let path = Path::new(BINARY).with_file_name("examples").join(file_name);
+    path.into_os_string().into_string().unwrap()
+}
 
 /// A project directory with its own private key.
 pub struct Project {
@@ -63,26 +72,31 @@ impl Project {
     }
 
     /// Runs a shell script in which `$0` is coffer-vault.
+    #[cfg(unix)]
     pub fn shell(&self, script: &str) -> Output {
         self.prepare("sh").args(["-c", script, BINARY]).output().unwrap()
     }
 
     pub fn set(&self, name: &str, value: &str) -> Output {
+        self.run_with_input(&["set", name], value)
+    }
+
+    pub fn run_with_input(&self, arguments: &[&str], input: &str) -> Output {
         let mut child = self
             .prepare(BINARY)
-            .args(["set", name])
+            .args(arguments)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .spawn()
             .unwrap();
         // A rejected name ends the program before it reads, so a broken pipe is fine here.
-        let _ = child.stdin.take().unwrap().write_all(value.as_bytes());
+        let _ = child.stdin.take().unwrap().write_all(input.as_bytes());
         child.wait_with_output().unwrap()
     }
 
     pub fn value_of(&self, name: &str) -> String {
-        let output = self.run(&["run", "--", "printenv", name]);
+        let output = self.run(&["run", "--", &probe(), "show", name]);
         assert_success(&output);
         stdout(&output).strip_suffix('\n').unwrap().to_owned()
     }

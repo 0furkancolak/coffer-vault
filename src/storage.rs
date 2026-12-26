@@ -3,7 +3,7 @@
 #[cfg(test)]
 mod tests;
 
-use std::fs::{self, File, TryLockError};
+use std::fs::{self, TryLockError};
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 use std::thread;
@@ -11,6 +11,8 @@ use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, anyhow, bail, ensure};
 use tempfile::NamedTempFile;
+
+use crate::platform::{self, DirectoryLock};
 
 pub const LOCK_TIMEOUT: Duration = Duration::from_secs(10);
 const TEMPORARY_PREFIX: &str = ".coffer-vault-";
@@ -34,21 +36,21 @@ pub fn read_limited(reader: impl Read, max_bytes: u64) -> Result<Vec<u8>> {
 }
 
 /// Writes a temporary file next to the target and renames it, so the target is always either the
-/// old or the new version. A new file has mode 0600.
+/// old or the new version. Only the owner can read a new file.
 pub fn write_atomically(path: &Path, contents: &[u8], existing: Existing) -> Result<()> {
     let target = resolve_link(path);
     let directory = parent_directory(&target);
     write_temporary(directory, contents)
         .and_then(|temporary| move_into_place(temporary, &target, existing))
         .with_context(|| format!("cannot write {}", path.display()))?;
-    File::open(directory)
-        .and_then(|directory| directory.sync_all())
+    platform::sync_directory(directory)
         .with_context(|| format!("{} was written but may not survive a power loss", path.display()))
 }
 
 fn write_temporary(directory: &Path, contents: &[u8]) -> Result<NamedTempFile> {
-    let mut temporary =
-        tempfile::Builder::new().prefix(TEMPORARY_PREFIX).suffix(TEMPORARY_SUFFIX).tempfile_in(directory)?;
+    let mut names = tempfile::Builder::new();
+    names.prefix(TEMPORARY_PREFIX).suffix(TEMPORARY_SUFFIX);
+    let mut temporary = platform::create_temporary(&names, directory)?;
     temporary.write_all(contents)?;
     temporary.as_file().sync_all()?;
     Ok(temporary)
@@ -79,10 +81,9 @@ fn move_into_place(temporary: NamedTempFile, target: &Path, existing: Existing) 
 
 /// Keeps a vault that others may read, such as one in a git checkout, readable after an edit.
 fn copy_permissions(target: &Path, temporary: &NamedTempFile) -> io::Result<()> {
-    match fs::metadata(target) {
-        Ok(metadata) => temporary.as_file().set_permissions(metadata.permissions()),
+    match platform::copy_permissions(target, temporary.as_file()) {
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
-        Err(error) => Err(error),
+        outcome => outcome,
     }
 }
 
@@ -98,16 +99,17 @@ pub fn parent_directory(path: &Path) -> &Path {
     }
 }
 
-/// Holds the lock until the returned handle is dropped. The directory is locked because every
+/// Holds the lock until the returned value is dropped. The directory is locked because every
 /// write replaces the vault file itself, and with it any lock on that file.
-pub fn lock_directory_of(path: &Path, timeout: Duration) -> Result<File> {
+pub fn lock_directory_of(path: &Path, timeout: Duration) -> Result<DirectoryLock> {
     let target = resolve_link(path);
     let directory = parent_directory(&target);
-    let handle = File::open(directory).with_context(|| format!("cannot open {}", directory.display()))?;
+    let mut lock =
+        DirectoryLock::prepare(directory).with_context(|| format!("cannot open {}", directory.display()))?;
     let deadline = Instant::now() + timeout;
     loop {
-        match handle.try_lock() {
-            Ok(()) => return Ok(handle),
+        match lock.try_lock() {
+            Ok(()) => return Ok(lock),
             Err(TryLockError::WouldBlock) if Instant::now() < deadline => thread::sleep(LOCK_RETRY_INTERVAL),
             Err(TryLockError::WouldBlock) => {
                 bail!("another process kept {} locked for {timeout:?}", directory.display())

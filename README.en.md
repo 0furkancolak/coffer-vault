@@ -12,15 +12,28 @@ A small command line tool that keeps a `.env` file encrypted with [age](https://
 
 ## Install
 
-Packages for Apple Silicon Macs and x86_64 Linux (glibc 2.35 or newer) are on the [releases page](https://github.com/0furkancolak/coffer-vault/releases). Unpack one and put `coffer-vault` in a folder on your `PATH`:
+**macOS and Linux**, with [Homebrew](https://brew.sh). The Mac package runs on Apple Silicon and Intel:
 
 ```sh
-tar xzf coffer-vault-0.1.0-x86_64-unknown-linux-gnu.tar.gz    # on a Mac: unzip coffer-vault-0.1.0-aarch64-apple-darwin.zip
-sudo mkdir -p /usr/local/bin    # may be missing on a new Mac
-sudo install coffer-vault-0.1.0-*/coffer-vault /usr/local/bin/
+brew install 0furkancolak/tap/coffer-vault
 ```
 
-macOS blocks a package without an Apple signature. If you trust it, `xattr -d com.apple.quarantine /usr/local/bin/coffer-vault` lifts the block (not tried yet).
+**Windows**, with [Scoop](https://scoop.sh):
+
+```powershell
+scoop bucket add 0furkancolak https://github.com/0furkancolak/scoop-bucket
+scoop install coffer-vault
+```
+
+Packages for Macs (Apple Silicon and Intel), Windows (x86_64) and x86_64 Linux (glibc 2.35 or newer) are on the [releases page](https://github.com/0furkancolak/coffer-vault/releases). Unpack one and put `coffer-vault` in a folder on your `PATH`:
+
+```sh
+tar xzf coffer-vault-*-x86_64-unknown-linux-gnu.tar.gz    # on a Mac: unzip coffer-vault-*-apple-darwin.zip
+sudo mkdir -p /usr/local/bin    # may be missing on a new Mac
+sudo install coffer-vault-*/coffer-vault /usr/local/bin/
+```
+
+The Mac package is signed and approved by Apple. The Windows package is not signed, so Windows warns when a copy downloaded by hand is opened.
 
 From source, with Rust 1.89 or newer:
 
@@ -49,11 +62,15 @@ coffer-vault doctor                      # look for common mistakes
 
 ## Limits
 
-- It was developed on Linux. On macOS 27.3, Apple M4, the tests and most commands were run, the hidden prompts and `browse` on a pseudo terminal. Not tried on macOS: installing a ready package, core dumps, and a power failure during a write. Windows is not supported.
+- It was developed on Linux. On macOS 27.3, Apple M4, the tests and most commands were run, the hidden prompts and `browse` on a pseudo terminal. Not tried on macOS: installing a ready package, core dumps, and a power failure during a write. The Intel half of the Mac package was tried with Rosetta, not on a real Intel Mac.
+- **On Windows nobody has used it by hand.** The tests run on a Windows Server 2022 machine of GitHub, the hidden prompts and `browse` on a pseudo console.
+- Windows cannot turn a process into another one, so `run` waits for the command, passes on its exit code and ends it when coffer-vault itself is ended. It clears the memory it gives back before that. Copies on the stack and the copy of the environment that Windows makes may remain.
+- On Windows the private key is refused if anybody but you, SYSTEM and the administrators can open the file. FAT and exFAT disks have no access lists, so the key cannot be used there. Of two variables whose names differ only in case, a command receives one. There is no completion script for PowerShell.
+- The Windows console does not say what was pasted. `browse` takes keys that arrive very quickly for pasted text, which can go wrong over a slow remote desktop. `--from-file` is safer for values with several lines.
 - On macOS, `init` and `encrypt` cannot create a new file on an exFAT disk. They fail and leave `.env` in place. Existing vaults can be edited there.
 - Deleting a file does not erase its disk blocks, backups or git history.
 - Removed recipients can still open old copies of a vault, so change the secrets as well.
-- The private key is stored in plaintext unless you set a passphrase. Values are not wiped from memory.
+- The private key is stored in plaintext unless you set a passphrase. On macOS and Linux, values are not wiped from memory.
 - age does not prove who wrote a vault. Somebody with your public key and write access can replace it.
 - Classic and hybrid keys cannot be mixed in one vault, a rule of age. SSH and plugin keys are not supported.
 - There is no `$EDITOR` mode and no automatic loading when you enter a folder, on purpose.

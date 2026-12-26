@@ -11,7 +11,8 @@ use crate::{environment, launch};
 
 type Variables = BTreeMap<String, String>;
 
-pub fn run(session: &Session, options: &RunArguments) -> Result<()> {
+/// Takes the session, so that the private key is gone while the command runs.
+pub fn run(session: Session, options: &RunArguments) -> Result<()> {
     let (program, arguments) = options.command.split_first().context("no command given")?;
     let mut variables = to_variables(session.open_vault()?.document);
     for overlay in &options.overlay {
@@ -22,7 +23,8 @@ pub fn run(session: &Session, options: &RunArguments) -> Result<()> {
         variables = select(variables, names)?;
     }
     ensure_present(&variables, &options.require)?;
-    Err(launch::replace_process(program, arguments, &variables).into())
+    drop(session);
+    Err(launch::replace_process(program, arguments, variables).into())
 }
 
 fn to_variables(document: Document) -> Variables {

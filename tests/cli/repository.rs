@@ -1,10 +1,10 @@
 //! `doctor`, the git diff driver and shell completions.
 
 use std::fs;
-use std::os::unix::fs::PermissionsExt;
 use std::process::Output;
 
 use crate::project::*;
+use crate::system::{make_private, share_with_everybody};
 
 const PROBLEMS: i32 = 3;
 
@@ -75,12 +75,12 @@ fn doctor_finds_plaintext_in_git() {
 #[test]
 fn doctor_reports_unusable_keys_and_vaults() {
     let project = Project::with_vault();
-    fs::set_permissions(project.path("identity.txt"), fs::Permissions::from_mode(0o644)).unwrap();
+    share_with_everybody(&project.path("identity.txt"));
     let (code, report) = project.doctor();
     assert_eq!(code, Some(PROBLEMS));
     assert!(report.contains("accessible to other users"), "{report}");
 
-    fs::set_permissions(project.path("identity.txt"), fs::Permissions::from_mode(0o600)).unwrap();
+    make_private(&project.path("identity.txt"));
     fs::write(project.path(".env.age"), "broken").unwrap();
     fs::write(project.path(".coffer-vault-x.tmp"), "").unwrap();
     let (code, report) = project.doctor();
