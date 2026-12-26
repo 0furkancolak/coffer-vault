@@ -60,3 +60,14 @@ fn the_lock_leaves_no_file_behind() {
     drop(second);
     assert_eq!(fs::read_dir(directory.path()).unwrap().count(), 0);
 }
+
+#[test]
+fn a_file_can_be_replaced_while_somebody_reads_it() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("file");
+    fs::write(&path, "old").unwrap();
+    let mut reader = File::open(&path).unwrap();
+    replace(temporary_in(directory.path()), &path).unwrap();
+    assert_eq!(fs::read(&path).unwrap(), b"");
+    assert_eq!(io::read_to_string(&mut reader).unwrap(), "old");
+}

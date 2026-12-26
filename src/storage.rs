@@ -64,18 +64,20 @@ pub fn is_temporary(path: &Path) -> bool {
 
 fn move_into_place(temporary: NamedTempFile, target: &Path, existing: Existing) -> Result<()> {
     match existing {
-        Existing::Refuse { advice } => temporary.persist_noclobber(target).map_err(|failure| {
-            if failure.error.kind() == io::ErrorKind::AlreadyExists {
-                anyhow!("it already exists {advice}")
-            } else {
-                failure.error.into()
-            }
-        })?,
+        Existing::Refuse { advice } => {
+            temporary.persist_noclobber(target).map_err(|failure| {
+                if failure.error.kind() == io::ErrorKind::AlreadyExists {
+                    anyhow!("it already exists {advice}")
+                } else {
+                    failure.error.into()
+                }
+            })?;
+        }
         Existing::Replace => {
             copy_permissions(target, &temporary)?;
-            temporary.persist(target).map_err(|failure| failure.error)?
+            platform::replace(temporary, target)?;
         }
-    };
+    }
     Ok(())
 }
 

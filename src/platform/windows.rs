@@ -1,7 +1,7 @@
 mod access;
 mod clearing;
 
-use std::fs::{File, TryLockError};
+use std::fs::{self, File, TryLockError};
 use std::io;
 use std::os::windows::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
@@ -23,6 +23,12 @@ const SHARED_WITH_NOBODY: u32 = 0;
 /// Creates a file that only the current user can open.
 pub fn create_temporary(builder: &Builder, directory: &Path) -> io::Result<NamedTempFile> {
     builder.make_in(directory, access::create_private_file)
+}
+
+/// Puts the file in the place of another one in a single step. Unlike `persist`, the standard
+/// library also manages that while another process, such as `list`, reads the old file.
+pub fn replace(temporary: NamedTempFile, target: &Path) -> io::Result<()> {
+    fs::rename(temporary.into_temp_path(), target)
 }
 
 pub fn sync_directory(directory: &Path) -> io::Result<()> {

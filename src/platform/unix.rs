@@ -22,6 +22,11 @@ pub fn copy_permissions(from: &Path, to: &File) -> io::Result<()> {
     to.set_permissions(fs::metadata(from)?.permissions())
 }
 
+/// Puts the file in the place of another one in a single step.
+pub fn replace(temporary: NamedTempFile, target: &Path) -> io::Result<()> {
+    temporary.persist(target).map(drop).map_err(|failure| failure.error)
+}
+
 pub fn sync_directory(directory: &Path) -> io::Result<()> {
     File::open(directory)?.sync_all()
 }
