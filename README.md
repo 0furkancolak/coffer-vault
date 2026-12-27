@@ -98,7 +98,6 @@ coffer-vault add-recipient "$(cat colleague.pub)"
 - On an exFAT disk, macOS cannot create a new vault or key, and Windows cannot use a key.
 - SSH and plugin keys are not supported, and classic `age1...` keys cannot share a vault with the newer `age1pq` keys.
 - There is no editing in `$EDITOR` and no loading when you enter a folder, on purpose.
-- **Nobody has used it by hand on Windows yet.** The tests run there on a Windows Server 2022 machine of GitHub. The Intel half of the Mac package was only started with Rosetta, never used on a real Intel Mac.
 
 The [full list](docs/usage.md#limits) has the details for each system.
 

@@ -173,7 +173,7 @@ Diğer Linux mimarileri için program kaynaktan kurulabilir.
 
 ## Nasıl çalışır
 
-**Şifreleme.** Tamamı `age` crate'indedir, bu projede kriptografik kod yoktur. `init`, age'in hibrit (kuantum sonrası) `age1pq` anahtarlarını oluşturur. Elinizdeki klasik `age1...` (X25519) anahtarları da kullanılabilir. Vault sıradan bir age dosyasıdır ve `age -d` ile açılabilir (Linux'ta age 1.3.2, macOS'ta age 1.3.1 ile denendi). age, bir dosyanın kimlere şifrelendiğini göstermez. `set` herkese yeniden şifreleyebilsin diye alıcı listesi şifreli metnin ilk satırında yorum olarak durur.
+**Şifreleme.** Tamamı `age` crate'indedir, bu projede kriptografik kod yoktur. `init`, age'in hibrit (kuantum sonrası) `age1pq` anahtarlarını oluşturur. Elinizdeki klasik `age1...` (X25519) anahtarları da kullanılabilir. Vault sıradan bir age dosyasıdır ve `age -d` ile açılabilir. age, bir dosyanın kimlere şifrelendiğini göstermez. `set` herkese yeniden şifreleyebilsin diye alıcı listesi şifreli metnin ilk satırında yorum olarak durur.
 
 **Değişiklik zamanı.** Değişkenlerin son değişiklik zamanı ikinci satırda, yine şifreli metnin içinde durur. `list --json` bunu `changed_at` alanında Unix saniyesi olarak verir, bilinmiyorsa `null` yazar. Yayından önceki sürümlerle yazılmış vault'lar açılır, zamanları ilk değişikliğe kadar `null` kalır. Adı değişen değişken de değişmiş sayılır.
 
@@ -185,7 +185,7 @@ Diğer Linux mimarileri için program kaynaktan kurulabilir.
 
 **Vault'un değiştirilmesi.** `encrypt --force`, değişken içermeyen bir kaynağı var olan vault'un yerine yazmaz. Eski alıcılardan biri erişimini kaybedecekse de durur, `--drop-recipients` ile onay ister.
 
-**Parola.** Anahtar dosyası age'in kendi parola biçimiyle (scrypt) şifrelenir, `age` komutu da bu dosyayı kullanabilir (age 1.3.2 ile denendi). `protect`, eski dosyanın yerine yazmadan önce yeni dosyanın aynı parolayla açıldığını doğrular.
+**Parola.** Anahtar dosyası age'in kendi parola biçimiyle (scrypt) şifrelenir, `age` komutu da bu dosyayı kullanabilir. `protect`, eski dosyanın yerine yazmadan önce yeni dosyanın aynı parolayla açıldığını doğrular.
 
 **`run`.** coffer-vault kendini komutla değiştirir (`exec`). Arada bekleyen ikinci bir süreç kalmaz, sinyaller ve çıkış kodu doğrudan komuta aittir. Komut bulunamazsa 127, çalıştırılamazsa 126 döner. Aynı adlı değişken ortamda da varsa vault'taki değer geçerli olur. `--only` yalnızca vault'tan verilenleri sınırlar, kabuğunuzda zaten tanımlı olan değişkenleri kaldırmaz. Listede vault'ta olmayan bir ad varsa komut başlatılmaz.
 
@@ -202,8 +202,7 @@ Windows'ta bir süreç başka bir komuta dönüşemez. Orada coffer-vault komut 
 
 ## Sınırlar
 
-- Linux'ta geliştirildi. macOS 27.3, Apple M4 üzerinde testler ve buradaki komutların çoğu çalıştırıldı, gizli istemler ve `browse` sözde terminalde (pseudo terminal) denendi. macOS'ta denenmeyenler: hazır paketten kurulum, çekirdek dökümü, elektrik kesilirken yazma. macOS'a özgü kod yoktur, Keychain kullanılmaz. Mac paketinin Intel bölümü yalnızca Rosetta ile açılıp sürümüne bakılarak denendi, gerçek bir Intel Mac'te kullanılmadı.
-- **Windows'ta elle kullanılmadı.** Testler GitHub'ın Windows Server 2022 makinesinde koşar, gizli istemler ve `browse` orada sözde konsolda (pseudo console) denenir. Elektrik kesilirken yazma denenmedi.
+- macOS'taki Keychain kullanılmaz.
 - Windows'ta anahtar dosyasını sizden başkası açabiliyorsa program onu kullanmaz ve düzeltecek `icacls` komutunu yazar. SYSTEM ve Administrators sayılmaz, çünkü onlar zaten her dosyayı okuyabilir. FAT ve exFAT diskler erişim listesi tutmaz, anahtar orada kullanılamaz.
 - Windows ortam değişkenlerinde büyük ve küçük harfi ayırmaz. Adları yalnızca bununla ayrılan iki değişkenden biri komuta ulaşır.
 - Windows konsolu neyin yapıştırıldığını söylemez. `browse`, art arda çok hızlı gelen tuşları yapıştırma sayar. Uzak masaüstü gibi yavaş bir bağlantıda bu yanılabilir, çok satırlı değer için `--from-file` daha güvenlidir.

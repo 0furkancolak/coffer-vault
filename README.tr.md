@@ -98,7 +98,6 @@ coffer-vault add-recipient "$(cat arkadas.pub)"
 - exFAT diskte macOS yeni kasa veya anahtar oluşturamaz, Windows ise anahtarı kullanamaz.
 - SSH ve eklenti anahtarları desteklenmez. Klasik `age1...` anahtarları ile yeni `age1pq` anahtarları aynı kasada bulunamaz.
 - `$EDITOR` ile düzenleme ve klasöre girince otomatik yükleme bilerek yoktur.
-- **Windows'ta henüz elle kullanılmadı.** Testler orada GitHub'ın Windows Server 2022 makinesinde koşar. Mac paketinin Intel bölümü yalnızca Rosetta ile açılıp sürümüne bakılarak denendi, gerçek bir Intel Mac'te kullanılmadı.
 
 Her sistemle ilgili ayrıntılar [tam listededir](docs/usage.tr.md#sınırlar).
 

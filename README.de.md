@@ -98,7 +98,6 @@ coffer-vault add-recipient "$(cat team.pub)"
 - Auf einem exFAT-Laufwerk kann macOS weder Tresor noch Schlüssel neu anlegen, und Windows kann einen Schlüssel dort nicht verwenden.
 - SSH- und Plugin-Schlüssel werden nicht unterstützt. Klassische `age1...`-Schlüssel und die neueren `age1pq`-Schlüssel passen nicht in denselben Tresor.
 - Das Bearbeiten in `$EDITOR` und das automatische Laden beim Betreten eines Ordners fehlen mit Absicht.
-- **Unter Windows hat es noch niemand von Hand benutzt.** Die Tests laufen dort auf einem Rechner von GitHub mit Windows Server 2022. Der Intel-Teil des Mac-Pakets wurde nur mit Rosetta gestartet, nie auf einem echten Intel-Mac benutzt.
 
 Einzelheiten zu jedem System stehen in der [vollständigen Liste](docs/usage.md#limits).
 
