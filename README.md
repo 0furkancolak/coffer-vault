@@ -1,277 +1,123 @@
-<p align="center"><img src="assets/logo/logo.svg" width="160" alt="coffer-vault logosu"></p>
+<div align="center">
 
-# coffer-vault
+<img src="assets/logo/logo.svg" width="112" alt="">
 
-[English](README.en.md)
+<h1>Coffer Vault</h1>
 
-`.env` dosyasını [age](https://age-encryption.org) ile şifreli saklayan küçük bir komut satırı aracı. Değişkenler diske açık yazılmadan tek bir komuta verilir. direnv ile age'in birlikte yaptığı işin sade hâlidir.
+Keeps your `.env` file encrypted with age and hands the variables only to the command you run.
 
-- Dosyayı bir veya daha çok açık anahtara şifreler.
-- Değişkenleri, dosyayı diske açmadan değiştirir, siler, yeniden adlandırır veya başka bir `.env` dosyasından alır.
-- Değişken adlarını listeler ve `.env.example` ile karşılaştırır, değerleri göstermez.
-- Değişkenlerin tamamını veya seçilenleri yalnızca çalıştırılan komuta verir.
-- Özel anahtar dosyasını istenirse parolayla korur.
+[Website](https://coffer-vault.nafru.com/en/) | [Download](https://github.com/0furkancolak/coffer-vault/releases/latest) | [Sponsor](https://github.com/sponsors/nafrucom)
 
-## Kurulum
+English | [Türkçe](README.tr.md) | [Deutsch](README.de.md)
 
-**macOS ve Linux**, [Homebrew](https://brew.sh) ile. Mac paketi Apple Silicon ve Intel işlemcide çalışır:
+[![Release](https://img.shields.io/github/v/release/0furkancolak/coffer-vault)](https://github.com/0furkancolak/coffer-vault/releases/latest)
+[![CI](https://github.com/0furkancolak/coffer-vault/actions/workflows/ci.yml/badge.svg)](https://github.com/0furkancolak/coffer-vault/actions/workflows/ci.yml)
+[![Licence](https://img.shields.io/badge/Licence-Apache--2.0-blue)](LICENSE)
+
+</div>
+
+![Coffer Vault lists the names in a vault, compares them with the production vault without showing values, and runs a command with them](docs/ekran.png)
+
+## Why
+
+The database URL, an API key and the session secret all sit in your project folder as plain text. The file can be committed by accident or end up in a backup, and when a colleague needs it, it travels through chat.
+
+Coffer Vault encrypts the file with [age](https://age-encryption.org) and deletes the readable one. The variables are handed over only while you run a command, and only to that command. The encrypted file can live in git, and each colleague opens it with their own key.
+
+## Features
+
+- **Names only.** No command prints a value or takes one as an argument. Values come from a hidden prompt, a pipe or a file.
+- **An ordinary age file.** `age -d` opens a vault too. The project contains no cryptography of its own.
+- **Edits without plaintext on disk.** `set`, `generate`, `rename`, `unset`, `merge` and the full-screen `browse` change the vault directly.
+- **Several environments.** `--env prod` uses `.env.prod.age`, `diff prod` compares two vaults by name, and `--overlay` stacks one on another.
+- **Several people.** `add-recipient` and `remove-recipient` decide whose key opens the vault.
+- **Checks for CI.** `check` compares the names with `.env.example`, and `doctor` looks for common mistakes. Both exit with 3 when something is wrong.
+- **Careful writing.** The original `.env` is deleted only after the new vault was opened with your key and compared. An interrupted write leaves the old vault in place.
+
+## Install
+
+**macOS and Linux**, with [Homebrew](https://brew.sh):
 
 ```sh
 brew install 0furkancolak/tap/coffer-vault
 ```
 
-**Windows**, [Scoop](https://scoop.sh) ile:
+**Windows**, with [Scoop](https://scoop.sh):
 
 ```powershell
 scoop bucket add 0furkancolak https://github.com/0furkancolak/scoop-bucket
 scoop install coffer-vault
 ```
 
-Kurulum dosyaları [son sürümün sayfasında](https://github.com/0furkancolak/coffer-vault/releases/latest): Windows için `-setup.exe`, Debian ve Ubuntu için `.deb`. Windows dosyası imzasız olduğu için ilk açılışta uyarı çıkar.
+**Installers and archives** are on [the page of the latest release](https://github.com/0furkancolak/coffer-vault/releases/latest):
 
-**Paketten.** [Sürümler](https://github.com/0furkancolak/coffer-vault/releases) sayfasında Mac (Apple Silicon ve Intel) ve Windows (x86_64) için `.zip`, x86_64 Linux (glibc 2.35 veya yenisi) için `.tar.gz` bulunur. Paketi açıp içindeki programı `PATH` üzerindeki bir klasöre koyabilirsiniz:
-
-```sh
-tar xzf coffer-vault-*-x86_64-unknown-linux-gnu.tar.gz    # Mac'te: unzip coffer-vault-*-apple-darwin.zip
-sudo mkdir -p /usr/local/bin    # yeni bir Mac'te bu klasör olmayabilir
-sudo install coffer-vault-*/coffer-vault /usr/local/bin/
-```
-
-Paketin bozulmadığı, aynı sayfadaki `SHA256SUMS` dosyasıyla denetlenebilir. Mac paketi imzalı ve Apple onaylıdır. Windows paketi imzasızdır; elle indirilirse Windows ilk açılışta uyarır.
-
-**Kaynaktan.** Rust 1.89 veya daha yenisi gerekir. Diğer Linux mimarileri için bu yol kullanılabilir:
-
-```sh
-cargo install --locked --git https://github.com/0furkancolak/coffer-vault
-```
-
-## Çalıştırma
-
-```console
-$ coffer-vault init
-Private key written to /home/user/.config/coffer-vault/identity.txt. Public key:
-age1pq1dujyzr54ynu23wawq4fu94gct054xgdux...
-
-$ cat .env
-# db
-export DB_URL="postgres://u:demo@h/x" # c
-PORT=8080
-
-$ coffer-vault encrypt
-Encrypted 2 variables to .env.age for 1 recipients.
-Deleted plaintext .env.
-
-$ coffer-vault list
-DB_URL
-PORT
-
-$ coffer-vault set PORT
-Value for PORT:
-Updated PORT in .env.age.
-
-$ coffer-vault run -- sh -c 'echo $PORT'
-9999
-```
-
-`encrypt`, vault yazıldıktan sonra açık `.env` dosyasını **siler**. Dosya `--keep-source` ile yerinde bırakılabilir.
-
-| Komut | İş |
+| System | File |
 | --- | --- |
-| `init` | Özel anahtar dosyası oluşturur (izin 0600, Windows'ta yalnızca size erişim), açık anahtarı yazdırır. Var olan anahtarın üzerine yazmaz. |
-| `init --passphrase` | Aynısını yapar, dosyayı terminalden sorulan parolayla korur. |
-| `protect` | Var olan anahtar dosyasına parola koyar veya parolasını değiştirir. |
-| `public-key` | Açık anahtarı yazdırır. |
-| `encrypt [KAYNAK]` | Kaynağı (varsayılan `.env`) şifreler. Var olan vault yalnızca `--force` ile değişir. |
-| `rekey -r ANAHTAR` | Var olan vault'u yeni alıcı listesine şifreler. |
-| `recipients` | Vault'u açabilen açık anahtarları yazdırır. |
-| `add-recipient ANAHTAR` | Vault'u açabilenlere anahtar ekler. |
-| `remove-recipient ANAHTAR` | Anahtarı çıkarır. Kendi anahtarınız çıkarılamaz. |
-| `set AD` | Değişkeni değiştirir, yoksa sona ekler. Değer gizli istemden veya stdin'den okunur. Boş girdi reddedilir, bilerek boş değer için `--empty` kullanılır. |
-| `set AD --also AD2` | Birden çok değişkeni terminalde sırayla sorar, hepsini tek yazmada kaydeder. |
-| `set AD --from-file YOL` | Değeri dosyadan okur. Dosyayı silmez, açık metin olarak kaldığını hatırlatır. |
-| `generate AD` | Rastgele değer üretip saklar, göstermez. `--length` 8 ile 1024 arasıdır (varsayılan 32). `--alphabet` için `alphanumeric` (varsayılan), `hex`, `url-safe` veya `symbols` seçilebilir. Var olan ad yalnızca `--replace` ile değişir. |
-| `unset AD` | Değişkeni ve aynı satırdaki yorumu siler. |
-| `rename ESKI YENI` | Adı değiştirir. Değer, sıra ve yorumlar aynı kalır. Yeni ad zaten varsa hata verir. |
-| `merge KAYNAK` | Kaynaktaki yeni ve değişen değişkenleri vault'a alır, sonra kaynağı siler. |
-| `list` | Adları dosyadaki sırayla yazdırır. `--json` ile son değişiklik zamanını da verir. |
-| `browse` | Adları tam ekran listede gösterir. Aranabilir, değiştirilebilir, silinebilir. |
-| `envs` | Klasörde vault'u olan ortamları listeler. |
-| `diff DİĞER` | Vault'u başka bir vault veya `.env` dosyasıyla karşılaştırır. |
-| `check [DOSYA]` | Vault'taki adları bir dosyayla (varsayılan `.env.example`) karşılaştırır. |
-| `run -- KOMUT` | Komutu, vault'taki değişkenler ortamına eklenmiş olarak çalıştırır. `--only AD1,AD2` ile yalnızca seçilenler verilir. `--require AD1,AD2` bunlardan biri yoksa veya boşsa komutu başlatmaz. |
-| `doctor` | Sık yapılan hataları arar. |
-| `textconv DOSYA` | `git diff` için vault'taki adları yazdırır. |
-| `completions KABUK` | Kabuk tamamlama betiği yazdırır (`bash`, `zsh`, `fish` ve diğerleri). |
+| Windows (x86_64) | `-setup.exe`, installs for your user and adds the program to `PATH` |
+| Debian and Ubuntu (x86_64) | `.deb` |
+| Other Linux (x86_64, glibc 2.35 or newer) | `.tar.gz` |
 
-Vault yolu `--file` ile (varsayılan `.env.age`), özel anahtar yolu `--identity` veya `COFFER_VAULT_IDENTITY` ile seçilebilir.
+The Mac package is signed and notarized by Apple. The Windows files are not signed, so Windows warns when you open a copy you downloaded by hand. You can check a download against the `SHA256SUMS` file on the same page.
 
-### Ortamlar
-
-`--env prod`, `.env.prod.age` dosyasını seçer. `encrypt` de bu durumda varsayılan olarak `.env.prod` dosyasını okur. Ortam adında harf, rakam, `-` ve `_` kullanılabilir.
-
-```console
-$ coffer-vault --env prod encrypt
-Encrypted 2 variables to .env.prod.age for 1 recipients.
-Deleted plaintext .env.prod.
-
-$ coffer-vault envs
-(default)
-prod
-
-$ coffer-vault diff prod
-different DB_URL
-same PORT
-extra DEBUG
-missing SENTRY_DSN
-```
-
-`missing` yalnızca diğer tarafta, `extra` yalnızca seçili vault'ta olan addır. Değer yazdırılmaz. Çıkış kodu aynıysa 0, farklıysa 3 olur. Düz ad ortam olarak okunur, dosya için `./ad` gibi bir yol verilebilir.
-
-Vault'lar `run` ile üst üste konabilir. Aynı ad birden çok yerde varsa en son yazılan `--overlay` geçerli olur, vault'taki değerler de kabuğunuzdakilerin önüne geçer. Örnekte önce `.env.age`, sonra `.env.prod.age` okunur:
+**From source**, with Rust 1.89 or newer:
 
 ```sh
-coffer-vault run --overlay prod --require DB_URL,PORT -- ./sunucu
+git clone https://github.com/0furkancolak/coffer-vault
+cd coffer-vault
+cargo install --locked --path .
 ```
 
-`--only` ve `--require`, bütün katmanlar birleştikten sonra uygulanır.
-
-### Tam ekran liste
-
-`coffer-vault browse` adları ve son değişiklik zamanlarını gösterir. Ok tuşları veya `j`/`k` ile gezilir, `/` arar, `s` değeri değiştirir, `n` yeni değişken ekler, `r` adı değiştirir, `d` sorduktan sonra siler, `q` çıkar. Ne değer ne de uzunluğu gösterilir.
-
-### git ile
-
-`git diff` şifreli dosyada anlamlı bir şey gösteremez. Aşağıdaki ayarla yalnızca eklenen ve silinen adlar görünür. Program bu ayarı kendisi yapmaz:
+## Quick start
 
 ```sh
-echo '*.age diff=coffer-vault' >> .gitattributes
-git config diff.coffer-vault.textconv "coffer-vault textconv"
+coffer-vault init                      # create your private key and print the public one
+coffer-vault encrypt                   # turn .env into .env.age, then delete .env
+coffer-vault run -- ./server           # give the variables to this command only
+coffer-vault set PORT                  # add or change a value, asked without showing it
+coffer-vault list                      # print the names
+coffer-vault doctor                    # look for common mistakes
 ```
 
-`coffer-vault doctor` şunlara bakar: anahtar ve vault açılıyor mu, açık `.env` git'te izleniyor mu veya geçmişte var mı, git tarafından yok sayılıyor mu, diskte açık veya yarım kalmış dosya var mı. Sorun bulursa 3 ile çıkar, hiçbir şeyi değiştirmez.
+`encrypt` **deletes** the readable `.env` once the vault is written. `--keep-source` leaves it in place.
 
-### Kabuk tamamlama
+Keep a safe copy of your private key, which is in `~/.config/coffer-vault/identity.txt`. `init --passphrase` protects this file with a passphrase. A vault whose keys are all lost, or a forgotten passphrase, cannot be recovered.
+
+To let a colleague in, add the public key that `coffer-vault public-key` prints on their computer:
 
 ```sh
-coffer-vault completions zsh > ~/.zfunc/_coffer-vault   # ~/.zfunc, fpath içinde olmalıdır
-eval "$(coffer-vault completions bash)"                 # macOS'taki bash 3.2 ile de çalışır
+coffer-vault add-recipient "$(cat colleague.pub)"
 ```
 
-### Başka bir `.env` dosyasından almak
+## Limits
 
-```console
-$ coffer-vault merge .env
-added NEW
-changed PORT
-Merged into .env.age: 1 added, 1 changed.
-Deleted plaintext .env.
-```
+- **The private key is stored in plaintext unless you set a passphrase.**
+- **Removed people can still open old copies of a vault.** Change the secrets as well when somebody leaves.
+- **Deleting `.env` does not erase every trace.** Disk blocks, backups, snapshots and the git history may still hold old copies. `doctor` reports a readable `.env` in the git history but does not clean it.
+- **age does not prove who wrote a vault.** Somebody with your public key and write access can replace it with their own.
+- The environment of a running command can be read by other processes of the same user and by root. On macOS and Linux, values are not wiped from memory.
+- On an exFAT disk, macOS cannot create a new vault or key, and Windows cannot use a key.
+- SSH and plugin keys are not supported, and classic `age1...` keys cannot share a vault with the newer `age1pq` keys.
+- There is no editing in `$EDITOR` and no loading when you enter a folder, on purpose.
+- **Nobody has used it by hand on Windows yet.** The tests run there on a Windows Server 2022 machine of GitHub. The Intel half of the Mac package was only started with Rosetta, never used on a real Intel Mac.
 
-Aynı adlı değişkende kaynaktaki değer geçerli olur. Vault'taki diğer değişkenler, yorumlar ve alıcılar aynı kalır. Kaynaktaki yorumlar alınmaz ve kaynakla birlikte silinir. Kaynağın kalması için `--keep-source` eklenebilir.
+The [full list](docs/usage.md#limits) has the details for each system.
 
-### Adları denetlemek
+## Documentation
 
-```console
-$ coffer-vault check
-missing SENTRY_DSN
-extra PORT
-1 names are missing from the vault, 1 are extra.
-```
+- [Usage](docs/usage.md): every command and option, environments, git diff, passphrases, the `.env` format, how it works and the full list of limits.
+- [Changelog](CHANGELOG.md)
+- [Security policy](SECURITY.md)
 
-`missing` örnek dosyada olup vault'ta olmayan, `extra` ise yalnızca vault'ta olan addır. Çıkış kodu adlar aynıysa 0, farklıysa 3, denetim yapılamadıysa 1, kullanım hatasında 2 olur. Bu yüzden pre-commit veya CI adımı olarak kullanılabilir. Vault'u açmak gerektiği için çalıştığı yerde bir özel anahtar bulunmalıdır.
+## Contributing
 
-### Parolayla korunan anahtar
+Bug reports and ideas are welcome as [issues](https://github.com/0furkancolak/coffer-vault/issues). Before you send a change, please run `cargo fmt --check`, `cargo clippy --locked --all-targets -- -D warnings` and `cargo test --locked`. Security problems do not belong in a public issue. [SECURITY.md](SECURITY.md) describes how to report them privately.
 
-`init --passphrase` ile oluşturulan veya `protect` ile korunan anahtarın parolası, vault'u açan her komutta bir kez sorulur. Parola yalnızca terminalden okunur, bu yüzden `echo değer | coffer-vault set AD` gibi borularda da çalışır. Terminal yoksa (cron, CI) komut bunu söyleyerek hata verir, orada parolasız ayrı bir anahtar kullanılabilir. Parola unutulursa anahtar kurtarılamaz.
+## Support
 
-### Birden çok kişi
+Coffer Vault is free. If it helps you, you can support the work through [GitHub Sponsors](https://github.com/sponsors/nafrucom), and every feature stays free either way.
 
-Açık anahtarlar yaklaşık 2000 karakter olduğu için dosyadan okumak rahattır. `-r` verildiğinde yalnızca sayılan anahtarlar kullanılır, bu yüzden kendi anahtarınızı da eklemeniz gerekir:
+## Licence
 
-```sh
-coffer-vault init > ben.pub
-coffer-vault encrypt -r "$(cat ben.pub)" -r "$(cat ayse.pub)"
-```
+[Apache-2.0](LICENSE). The licences of the included libraries are in [THIRD_PARTY_LICENSES.txt](THIRD_PARTY_LICENSES.txt).
 
-Anahtarı önceden oluşturduysanız açık anahtarınız `coffer-vault public-key > ben.pub` ile alınabilir.
-
-Var olan vault'a biri `coffer-vault add-recipient "$(cat can.pub)"` ile eklenir, `remove-recipient` ile çıkarılır. Listenin tamamı `rekey` ile de değiştirilebilir. Yeni liste eskisinin yerine geçer, içerik aynı kalır:
-
-```sh
-coffer-vault rekey -r "$(cat ben.pub)" -r "$(cat ayse.pub)" -r "$(cat can.pub)"
-```
-
-Yeni listede eksik kalan biri varsa komut hata verir. Birini bilerek çıkarmak için `--drop-recipients` eklenir. Kendi anahtarınızı listeden çıkaramazsınız. Komut başarısız olursa eski vault olduğu gibi kalır.
-
-## Nasıl çalışır
-
-**Şifreleme.** Tamamı `age` crate'indedir, bu projede kriptografik kod yoktur. `init`, age'in hibrit (kuantum sonrası) `age1pq` anahtarlarını oluşturur. Elinizdeki klasik `age1...` (X25519) anahtarları da kullanılabilir. Vault sıradan bir age dosyasıdır ve `age -d` ile açılabilir (Linux'ta age 1.3.2, macOS'ta age 1.3.1 ile denendi). age, bir dosyanın kimlere şifrelendiğini göstermez. `set` herkese yeniden şifreleyebilsin diye alıcı listesi şifreli metnin ilk satırında yorum olarak durur.
-
-**Değişiklik zamanı.** Değişkenlerin son değişiklik zamanı ikinci satırda, yine şifreli metnin içinde durur. `list --json` bunu `changed_at` alanında Unix saniyesi olarak verir, bilinmiyorsa `null` yazar. Yayından önceki sürümlerle yazılmış vault'lar açılır, zamanları ilk değişikliğe kadar `null` kalır. Adı değişen değişken de değişmiş sayılır.
-
-**Rastgele değer.** `generate` işletim sisteminin rastgele sayı üretecini kullanır ve her karakteri eşit olasılıkla seçer.
-
-**Yazma.** Yeni içerik aynı klasörde geçici dosyaya yazılır, diske işlenir ve eskisinin yerine taşınır. İşlem yarıda kesilirse eski vault olduğu gibi kalır. Geçici dosyada da yalnızca şifreli metin bulunur. Yeni vault 0600 izniyle oluşur, Windows'ta erişim listesinde yalnızca siz olursunuz. Var olan vault'un izinleri düzenlemede korunur. Eşzamanlı düzenlemeler klasör kilidiyle sıraya girer (Windows'ta iş bitince silinen `.coffer-vault.lock` dosyasıyla), kilit 10 saniyede alınamazsa hata verilir.
-
-**Açık dosyanın silinmesi.** `encrypt`, `.env` dosyasını silmeden önce şifreli metni sizin anahtarınızla açar ve içeriğin aynı olduğunu doğrular. Açamıyorsa hiçbir şeyi değiştirmez. Kaynak, kilit alındıktan sonra okunur ve silinmeden hemen önce yeniden karşılaştırılır. Arada değiştiyse silinmez ve hata verilir.
-
-**Vault'un değiştirilmesi.** `encrypt --force`, değişken içermeyen bir kaynağı var olan vault'un yerine yazmaz. Eski alıcılardan biri erişimini kaybedecekse de durur, `--drop-recipients` ile onay ister.
-
-**Parola.** Anahtar dosyası age'in kendi parola biçimiyle (scrypt) şifrelenir, `age` komutu da bu dosyayı kullanabilir (age 1.3.2 ile denendi). `protect`, eski dosyanın yerine yazmadan önce yeni dosyanın aynı parolayla açıldığını doğrular.
-
-**`run`.** coffer-vault kendini komutla değiştirir (`exec`). Arada bekleyen ikinci bir süreç kalmaz, sinyaller ve çıkış kodu doğrudan komuta aittir. Komut bulunamazsa 127, çalıştırılamazsa 126 döner. Aynı adlı değişken ortamda da varsa vault'taki değer geçerli olur. `--only` yalnızca vault'tan verilenleri sınırlar, kabuğunuzda zaten tanımlı olan değişkenleri kaldırmaz. Listede vault'ta olmayan bir ad varsa komut başlatılmaz.
-
-Windows'ta bir süreç başka bir komuta dönüşemez. Orada coffer-vault komut bitene kadar bekler ve çıkış kodunu aktarır. Ctrl+C komuta gider, coffer-vault kapatılırsa komut da kapanır. Beklerken anahtarı ve değerleri tutmaz: geri verdiği belleğin üzerine sıfır yazar. `npm` gibi `.cmd` dosyaları da adıyla bulunur.
-
-**Değerlerin gizliliği.** Değer hiçbir komutta argüman olarak alınmaz. Hata iletileri satır numarasını ve sorunun türünü söyler, satırın içeriğini tekrarlamaz. Fazladan argüman, geçersiz ad veya var olmayan kaynak dosya hatasında yazdığınız metin gösterilmez. `--file` ve `--identity` ile verilen yollar, `--env` ve `--overlay` ile verilen adlar ise hata iletilerinde görünür.
-
-### `.env` biçimi
-
-- `AD=değer`, isteğe bağlı `export` ön eki ve `=` çevresinde boşluk kabul edilir.
-- `#` satır başında veya boşluktan sonra yorum başlatır. `RENK=#fff` değerini korur.
-- Tek tırnak içi olduğu gibi okunur. Çift tırnakta `\n`, `\r`, `\t`, `\\`, `\"`, `\$` ve `` \` `` çözülür. İki tür de birden çok satıra yayılabilir.
-- Eşittir işareti olmayan satır, geçersiz ad, kapanmayan tırnak, tırnaktan sonra gelen metin ve tekrar eden ad, satır numarasıyla reddedilir.
-
-## Sınırlar
-
-- Linux'ta geliştirildi. macOS 27.3, Apple M4 üzerinde testler ve buradaki komutların çoğu çalıştırıldı, gizli istemler ve `browse` sözde terminalde (pseudo terminal) denendi. macOS'ta denenmeyenler: hazır paketten kurulum, çekirdek dökümü, elektrik kesilirken yazma. macOS'a özgü kod yoktur, Keychain kullanılmaz. Mac paketinin Intel bölümü Rosetta ile denendi, gerçek bir Intel Mac'te denenmedi.
-- **Windows'ta elle kullanılmadı.** Testler GitHub'ın Windows Server 2022 makinesinde koşar, gizli istemler ve `browse` orada sözde konsolda (pseudo console) denenir. Elektrik kesilirken yazma denenmedi.
-- Windows'ta anahtar dosyasını sizden başkası açabiliyorsa program onu kullanmaz ve düzeltecek `icacls` komutunu yazar. SYSTEM ve Administrators sayılmaz, çünkü onlar zaten her dosyayı okuyabilir. FAT ve exFAT diskler erişim listesi tutmaz, anahtar orada kullanılamaz.
-- Windows ortam değişkenlerinde büyük ve küçük harfi ayırmaz. Adları yalnızca bununla ayrılan iki değişkenden biri komuta ulaşır.
-- Windows konsolu neyin yapıştırıldığını söylemez. `browse`, art arda çok hızlı gelen tuşları yapıştırma sayar. Uzak masaüstü gibi yavaş bir bağlantıda bu yanılabilir, çok satırlı değer için `--from-file` daha güvenlidir.
-- Windows için PowerShell tamamlama betiği yoktur.
-- macOS'ta exFAT biçimli diskte `init` ve `encrypt` yeni dosya oluşturamaz, "Operation not supported" hatası verir ve `.env` yerinde kalır. Var olan vault orada düzenlenebilir. exFAT dosya izinlerini de tutmaz, bu yüzden APFS önerilir.
-- Klasik `age1...` anahtarı kullanılabilir ama oluşturulmaz, bunun için `age-keygen` gerekir. age izin vermediği için klasik ve `age1pq` anahtarları aynı vault'ta birlikte bulunamaz. SSH ve eklenti anahtarları kullanılamaz.
-- Değerleri `$EDITOR` ile topluca düzenleme yoktur, çünkü bunun için diske açık metin yazmak gerekir.
-- `git diff` yalnızca adları gösterir, değeri değişen değişken fark olarak görünmez. Anahtar parolalıysa git her sürüm için parolayı yeniden sorar. Vault açılamıyorsa bunu söyleyen tek satır görünür.
-- Gizli `set` istemi ve parola istemleri tek satır alır. Çok satırlı metin yapıştırılırsa hiçbir şey saklanmaz, kalan satırlar kabuğa düşmeden atılır ve hata verilir. Yapıştırmanın bittiği 0,1 saniyelik sessizlikten anlaşılır. Çok yavaş bir bağlantıda daha geç gelen satırlar yine kabuğa düşebilir. Çok satırlı değer için `--from-file` veya boru kullanılabilir.
-- `browse` içinde Enter değeri bitirir, çok satırlı değer yalnızca yapıştırılarak girilebilir. Satır sonları `\n` olarak saklanır, sondaki tek satır sonu atılır. Bu, terminalin yapıştırmayı ayrıca bildirmesine (bracketed paste) bağlıdır. Bildirmeyen terminalde ilk satır sonu Enter sayılır. Program `browse` içinde veya gizli bir istemde `kill` ile öldürülürse terminal bozuk kalabilir, `reset` düzeltir. Ctrl+C terminali bozmaz.
-- `doctor` git geçmişinde açık `.env` bulursa haber verir ama geçmişi temizlemez. Sızmış değerlerin değiştirilmesi gerekir.
-- Değişken yayından önceki bir sürümle değiştirilirse değişiklik zamanı güncellenmez.
-- `$DEGISKEN` genişletilmez, olduğu gibi kalır.
-- direnv gibi klasöre girince otomatik yükleme yoktur.
-- `.env` dosyasını silmek diskteki blokların üzerine yazmaz. Yedeklerde, dosya sistemi anlık görüntülerinde veya git geçmişinde eski kopyalar kalabilir.
-- `.env` dosyasının ikinci bir sabit bağı (hard link) varsa o kopya açık metin olarak kalır.
-- `.env`, son karşılaştırma ile silme arasındaki çok kısa anda değişirse o değişiklik kaybolabilir.
-- `rekey` veya `remove-recipient` ile çıkarılan kişi, vault'un elindeki eski kopyalarını açmaya devam eder. Gizli değerlerin de değiştirilmesi gerekir.
-- `protect` eski, korumasız dosyanın disk bloklarının üzerine yazmaz. Yedekteki eski kopyalar da korumasız kalır.
-- Parolayı kaldıran bir komut yoktur, `age -d` ile açılabilir.
-- macOS ve Linux'ta değerler ve parola bellekte silinmez. Windows'ta program kendi belleğini temizler, yığındaki (stack) kopyalar ve komutu başlatırken Windows'un aldığı ortam kopyası kalabilir. Bellek takas alanına veya çekirdek dökümüne düşebilir.
-- Komutun ortamını aynı kullanıcının diğer süreçleri ve root okuyabilir. Komut da değişkenleri kendi alt süreçlerine aktarır.
-- age dosyayı kimin yazdığını kanıtlamaz. Açık anahtarınızı bilen ve dosyaya yazabilen biri vault'u kendi hazırladığıyla değiştirebilir. Özel anahtar dosyası siz parola koymadıkça açık durur.
-- İşlem tam yazma sırasında öldürülürse klasörde `.coffer-vault-*.tmp` adlı şifreli bir artık dosya kalabilir, silinmesi güvenlidir. Parolasız `init` öldürülürse anahtar klasöründeki artıkta henüz kullanılmamış anahtar açık durur, onun da silinmesi gerekir.
-- Açık metin en çok 1 MiB olabilir. Dosyadan ve stdin'den okunan değerin sonundaki tek satır sonu atılır.
-
-## Geliştirme
-
-```sh
-cargo fmt --check
-cargo clippy --locked --all-targets -- -D warnings
-cargo test --locked
-```
-
-Yayın adımları [docs/YAYIN.md](docs/YAYIN.md), değişiklikler [CHANGELOG.md](CHANGELOG.md), güvenlik bildirimi [SECURITY.md](SECURITY.md) dosyasındadır.
-
-## Lisans
-
-[Apache-2.0](LICENSE). Kullanılan kütüphanelerin lisansları [THIRD_PARTY_LICENSES.txt](THIRD_PARTY_LICENSES.txt) dosyasındadır.
+Made by [Nafru](https://nafru.com). For anything else, use the [contact page](https://nafru.com/en/contact).
